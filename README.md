@@ -43,6 +43,38 @@ A repeated key anywhere in the batch causes exit status 1, a diagnostic naming
 the key on stderr, and empty stdout. Invalid input also exits 1 with a
 diagnostic on stderr and empty stdout.
 
+### Duplicate keys in one batch
+
+Copy this block from the repository root. The first `DEMO-2` record qualifies
+for acceptance on its own, but the second `DEMO-2` causes the entire batch to
+fail before a success summary is written.
+
+```sh
+(
+  output_dir=$(mktemp -d) || exit 1
+  trap 'rm -f "$output_dir/stdout" "$output_dir/stderr"; rmdir "$output_dir"' EXIT
+
+  cli_status=0
+  python3 audit_summary.py >"$output_dir/stdout" 2>"$output_dir/stderr" <<'JSON' || cli_status=$?
+[
+  {"key": "DEMO-2", "phase": "ready", "evidence": "test receipt"},
+  {"key": "DEMO-2", "phase": "waiting", "evidence": "none"}
+]
+JSON
+
+  printf 'CLI exit status: %s\n' "$cli_status"
+  printf 'CLI stdout bytes: %s\n' "$(wc -c < "$output_dir/stdout")"
+  printf 'CLI stderr: '
+  cat "$output_dir/stderr"
+  test "$cli_status" -eq 1 && test ! -s "$output_dir/stdout" || exit 1
+  printf 'No success summary was written.\n'
+)
+```
+
+The CLI exits `1`, writes `0` bytes to stdout, and reports
+`audit summary: duplicate key 'DEMO-2'` on stderr. The final check verifies
+that stdout contains no success JSON, even for the first record.
+
 ## Verification
 
 Run `python3 -m unittest discover -s . -v` from this repository root.
