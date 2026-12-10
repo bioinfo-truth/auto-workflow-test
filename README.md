@@ -46,3 +46,4 @@ diagnostic on stderr and empty stdout.
 ## Verification
 
 Run `python3 -m unittest discover -s . -v` from this repository root.
+The combined regression verifies the same commit through both an independent verification run and the team delivery workflow.
