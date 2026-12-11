@@ -1,3 +1,4 @@
 def normalize(values):
-    """Return distinct nonempty values in first-seen order."""
-    return list(dict.fromkeys(value for value in values if value))
+    """Return distinct trimmed, lowercase strings in first-seen order."""
+    normalized = (value.strip().lower() for value in values)
+    return list(dict.fromkeys(value for value in normalized if value))
