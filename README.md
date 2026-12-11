@@ -78,6 +78,24 @@ The CLI exits `1`, writes `0` bytes to stdout, and reports
 `audit summary: duplicate key 'DEMO-2'` on stderr. The final check verifies
 that stdout contains no success JSON, even for the first record.
 
+## Readiness count
+
+`workflow_ready.count_ready` takes an iterable of status strings and returns
+the number equal to `ready` after trimming surrounding whitespace and applying
+case folding. Each matching entry counts separately.
+
+Run this example from the repository root. It prints `2`.
+
+```sh
+python3 - <<'PY'
+from workflow_ready import count_ready
+
+print(count_ready(["READY", " ready ", "waiting", "not ready"]))
+PY
+```
+
+Run the [standard-library tests](#verification) to verify the utility.
+
 ## Verification
 
 Run `python3 -m unittest discover -s . -v` from this repository root.
