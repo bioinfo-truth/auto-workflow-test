@@ -19,3 +19,10 @@ class RecordAcceptanceTests(unittest.TestCase):
     def test_rejects_waiting_with_receipt(self):
         record = {"phase": "waiting", "evidence": "test receipt"}
         self.assertFalse(is_accepted(record))
+
+    def test_record_with_same_receipt_is_accepted_after_becoming_ready(self):
+        record = {"key": "DEMO-4", "phase": "waiting", "evidence": "test receipt"}
+        self.assertFalse(is_accepted(record))
+
+        record["phase"] = "ready"
+        self.assertTrue(is_accepted(record))
