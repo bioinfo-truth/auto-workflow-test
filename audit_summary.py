@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import json
 import sys
 
@@ -37,14 +38,18 @@ def summarize(records):
     return {"phase_counts": phase_counts, "acceptable_keys": acceptable_keys}
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Summarize audit records from stdin.")
+    parser.add_argument("--pretty", action="store_true", help="indent the JSON output")
+    args = parser.parse_args(argv)
+
     try:
         summary = summarize(json.load(sys.stdin))
     except ValueError as error:
         print(f"audit summary: {error}", file=sys.stderr)
         return 1
 
-    print(json.dumps(summary))
+    print(json.dumps(summary, indent=2 if args.pretty else None))
     return 0
 
 

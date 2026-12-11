@@ -9,9 +9,9 @@ CLI = Path(__file__).resolve().with_name("audit_summary.py")
 
 
 class AuditSummaryCliTests(unittest.TestCase):
-    def run_cli(self, input_text):
+    def run_cli(self, input_text, *args):
         return subprocess.run(
-            [sys.executable, str(CLI)],
+            [sys.executable, str(CLI), *args],
             input=input_text,
             text=True,
             capture_output=True,
@@ -39,6 +39,25 @@ class AuditSummaryCliTests(unittest.TestCase):
 
     def test_empty_batch(self):
         self.assert_summary([], {"waiting": 0, "ready": 0}, [])
+
+    def test_pretty_output_changes_only_json_formatting(self):
+        input_text = json.dumps([
+            {"key": "DEMO-1", "phase": "waiting", "evidence": "none"},
+            {"key": "DEMO-2", "phase": "ready", "evidence": "test receipt"},
+        ])
+        compact = self.run_cli(input_text)
+        pretty = self.run_cli(input_text, "--pretty")
+        for result in (compact, pretty):
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stderr, "")
+
+        self.assertEqual(
+            compact.stdout,
+            '{"phase_counts": {"waiting": 1, "ready": 1}, '
+            '"acceptable_keys": ["DEMO-2"]}\n',
+        )
+        self.assertEqual(json.loads(pretty.stdout), json.loads(compact.stdout))
+        self.assertGreater(len(pretty.stdout.splitlines()), 1)
 
     def test_counts_all_phases_and_preserves_accepted_key_order(self):
         self.assert_summary(
@@ -78,11 +97,12 @@ class AuditSummaryCliTests(unittest.TestCase):
             ("[null]", "record 1 must be an object"),
             ('[{"key": "DEMO-1", "phase": "ready"}]', "record 1 requires"),
         ):
-            with self.subTest(input_text=input_text):
-                result = self.run_cli(input_text)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "")
-                self.assertIn(diagnostic, result.stderr)
+            for args in ((), ("--pretty",)):
+                with self.subTest(input_text=input_text, args=args):
+                    result = self.run_cli(input_text, *args)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn(diagnostic, result.stderr)
 
 
 if __name__ == "__main__":

@@ -35,6 +35,9 @@ Expected stdout:
 {"phase_counts": {"waiting": 1, "ready": 2}, "acceptable_keys": ["DEMO-2"]}
 ```
 
+Run `python3 audit_summary.py --pretty` with the same input for indented,
+multi-line JSON. The default output stays on one line.
+
 On success, the CLI exits 0 and writes one JSON object. `phase_counts` always
 includes `waiting` and `ready` and counts any other phase present in the input.
 `acceptable_keys` lists the accepted keys in input order. An empty array
