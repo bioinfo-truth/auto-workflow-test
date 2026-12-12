@@ -8,6 +8,13 @@ from audit_summary import summarize
 
 
 CLI = Path(__file__).resolve().with_name("audit_summary.py")
+CLI_MODES = (
+    (),
+    ("--pretty",),
+    ("--explain",),
+    ("--explain", "--pretty"),
+    ("--pretty", "--explain"),
+)
 README_RECORDS = [
     {"key": "DEMO-1", "phase": "waiting", "evidence": "none"},
     {"key": "DEMO-2", "phase": "ready", "evidence": "test receipt"},
@@ -107,30 +114,49 @@ class AuditSummaryApiTests(unittest.TestCase):
 class AuditSummaryCliTests(unittest.TestCase):
     def run_cli(self, input_text, *args):
         return subprocess.run(
-            [sys.executable, str(CLI), *args],
-            input=input_text,
-            text=True,
+            [sys.executable, "-B", str(CLI), *args],
+            input=input_text.encode("utf-8"),
             capture_output=True,
         )
 
     def assert_summary(self, records, counts, keys):
         result = self.run_cli(json.dumps(records))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stderr, "")
+        self.assertEqual(result.stderr, b"")
         self.assertEqual(
             json.loads(result.stdout),
             {"phase_counts": counts, "acceptable_keys": keys},
         )
 
+    def assert_summary_modes(self, records, counts, keys, rejections):
+        input_text = json.dumps(records)
+        for args in CLI_MODES:
+            with self.subTest(args=args):
+                expected = {"phase_counts": counts, "acceptable_keys": keys}
+                if "--explain" in args:
+                    expected["rejections"] = rejections
+                indent = 2 if "--pretty" in args else None
+                expected_stdout = (json.dumps(expected, indent=indent) + "\n").encode("utf-8")
+
+                result = self.run_cli(input_text, *args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr, b"")
+                self.assertEqual(json.loads(result.stdout), expected)
+                self.assertEqual(result.stdout, expected_stdout)
+
     def test_readme_sample(self):
-        self.assert_summary(
+        self.assert_summary_modes(
             README_RECORDS,
             {"waiting": 1, "ready": 2},
             ["DEMO-2"],
+            [
+                {"key": "DEMO-1", "reason": "phase_not_ready"},
+                {"key": "DEMO-3", "reason": "evidence_mismatch"},
+            ],
         )
 
     def test_empty_batch(self):
-        self.assert_summary([], {"waiting": 0, "ready": 0}, [])
+        self.assert_summary_modes([], {"waiting": 0, "ready": 0}, [], [])
 
     def test_pretty_output_changes_only_json_formatting(self):
         input_text = json.dumps([
@@ -141,12 +167,12 @@ class AuditSummaryCliTests(unittest.TestCase):
         pretty = self.run_cli(input_text, "--pretty")
         for result in (compact, pretty):
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stderr, "")
+            self.assertEqual(result.stderr, b"")
 
         self.assertEqual(
             compact.stdout,
-            '{"phase_counts": {"waiting": 1, "ready": 1}, '
-            '"acceptable_keys": ["DEMO-2"]}\n',
+            b'{"phase_counts": {"waiting": 1, "ready": 1}, '
+            b'"acceptable_keys": ["DEMO-2"]}\n',
         )
         self.assertEqual(json.loads(pretty.stdout), json.loads(compact.stdout))
         self.assertGreater(len(pretty.stdout.splitlines()), 1)
@@ -171,29 +197,33 @@ class AuditSummaryCliTests(unittest.TestCase):
             ("blocked", "none"),
             ("waiting", "none"),
         ):
-            with self.subTest(first_phase=first_phase):
-                records = [
-                    {"key": "DEMO-1", "phase": "ready", "evidence": "test receipt"},
-                    {"key": "DEMO-DUP", "phase": first_phase, "evidence": first_evidence},
-                    {"key": "DEMO-DUP", "phase": "waiting", "evidence": "none"},
-                ]
-                result = self.run_cli(json.dumps(records))
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "")
-                self.assertIn("duplicate key 'DEMO-DUP'", result.stderr)
+            records = [
+                {"key": "DEMO-1", "phase": "ready", "evidence": "test receipt"},
+                {"key": "DEMO-DUP", "phase": first_phase, "evidence": first_evidence},
+                {"key": "DEMO-DUP", "phase": "waiting", "evidence": "none"},
+            ]
+            input_text = json.dumps(records)
+            for args in CLI_MODES:
+                with self.subTest(first_phase=first_phase, args=args):
+                    result = self.run_cli(input_text, *args)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, b"")
+                    self.assertIn(b"duplicate key 'DEMO-DUP'", result.stderr)
 
     def test_invalid_input_reports_error_without_summary(self):
         for input_text, diagnostic in (
-            ("[", "Expecting value"),
-            ("{}", "JSON array"),
-            ("[null]", "record 1 must be an object"),
-            ('[{"key": "DEMO-1", "phase": "ready"}]', "record 1 requires"),
+            ("[", b"Expecting value"),
+            ("{}", b"JSON array"),
+            ("[null]", b"record 1 must be an object"),
+            ('[{"phase": "ready", "evidence": "test receipt"}]', b"record 1 requires"),
+            ('[{"key": "DEMO-1", "evidence": "test receipt"}]', b"record 1 requires"),
+            ('[{"key": "DEMO-1", "phase": "ready"}]', b"record 1 requires"),
         ):
-            for args in ((), ("--pretty",)):
+            for args in CLI_MODES:
                 with self.subTest(input_text=input_text, args=args):
                     result = self.run_cli(input_text, *args)
-                    self.assertNotEqual(result.returncode, 0)
-                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, b"")
                     self.assertIn(diagnostic, result.stderr)
 
 
