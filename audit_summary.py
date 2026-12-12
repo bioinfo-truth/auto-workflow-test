@@ -3,15 +3,17 @@ import argparse
 import json
 import sys
 
-from acceptance import is_accepted
+from acceptance import rejection_reason
 
 
-def summarize(records):
+def summarize(records, *, explain=False):
+    """Summarize the batch and optionally include the reason for each rejection."""
     if not isinstance(records, list):
         raise ValueError("expected a JSON array of records")
 
     phase_counts = {"waiting": 0, "ready": 0}
     acceptable_keys = []
+    rejections = []
     seen_keys = set()
 
     for position, record in enumerate(records, start=1):
@@ -32,10 +34,16 @@ def summarize(records):
         seen_keys.add(key)
 
         phase_counts[phase] = phase_counts.get(phase, 0) + 1
-        if is_accepted(record):
+        reason = rejection_reason(record)
+        if reason is None:
             acceptable_keys.append(key)
+        elif explain:
+            rejections.append({"key": key, "reason": reason})
 
-    return {"phase_counts": phase_counts, "acceptable_keys": acceptable_keys}
+    summary = {"phase_counts": phase_counts, "acceptable_keys": acceptable_keys}
+    if explain:
+        summary["rejections"] = rejections
+    return summary
 
 
 def main(argv=None):

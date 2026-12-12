@@ -4,8 +4,104 @@ import subprocess
 import sys
 import unittest
 
+from audit_summary import summarize
+
 
 CLI = Path(__file__).resolve().with_name("audit_summary.py")
+README_RECORDS = [
+    {"key": "DEMO-1", "phase": "waiting", "evidence": "none"},
+    {"key": "DEMO-2", "phase": "ready", "evidence": "test receipt"},
+    {"key": "DEMO-3", "phase": "ready", "evidence": "none"},
+]
+
+
+class AuditSummaryApiTests(unittest.TestCase):
+    def test_readme_sample_in_all_modes(self):
+        summary = {
+            "phase_counts": {"waiting": 1, "ready": 2},
+            "acceptable_keys": ["DEMO-2"],
+        }
+        self.assertEqual(summarize(README_RECORDS), summary)
+        self.assertEqual(summarize(README_RECORDS, explain=False), summary)
+        self.assertEqual(
+            summarize(README_RECORDS, explain=True),
+            {
+                **summary,
+                "rejections": [
+                    {"key": "DEMO-1", "reason": "phase_not_ready"},
+                    {"key": "DEMO-3", "reason": "evidence_mismatch"},
+                ],
+            },
+        )
+
+    def test_empty_batch_has_no_rejections(self):
+        self.assertEqual(
+            summarize([], explain=True),
+            {
+                "phase_counts": {"waiting": 0, "ready": 0},
+                "acceptable_keys": [],
+                "rejections": [],
+            },
+        )
+
+    def test_all_accepted_batch_has_no_rejections(self):
+        records = [
+            {"key": "DEMO-9", "phase": "ready", "evidence": "test receipt"},
+            {"key": "DEMO-1", "phase": "ready", "evidence": "test receipt"},
+        ]
+        self.assertEqual(
+            summarize(records, explain=True),
+            {
+                "phase_counts": {"waiting": 0, "ready": 2},
+                "acceptable_keys": ["DEMO-9", "DEMO-1"],
+                "rejections": [],
+            },
+        )
+
+    def test_mixed_batch_preserves_order_and_uses_exact_acceptance_rules(self):
+        records = [
+            {"key": "DEMO-9", "phase": "ready", "evidence": "test receipt"},
+            {"key": "DEMO-8", "phase": "unknown", "evidence": "test receipt"},
+            {"key": "DEMO-7", "phase": "ready", "evidence": "Test receipt"},
+            {"key": "DEMO-1", "phase": "ready", "evidence": "test receipt"},
+            {"key": "DEMO-6", "phase": "waiting", "evidence": "none"},
+            {"key": "DEMO-3", "phase": "ready", "evidence": "test receipt "},
+        ]
+        self.assertEqual(
+            summarize(records, explain=True),
+            {
+                "phase_counts": {"waiting": 1, "ready": 4, "unknown": 1},
+                "acceptable_keys": ["DEMO-9", "DEMO-1"],
+                "rejections": [
+                    {"key": "DEMO-8", "reason": "phase_not_ready"},
+                    {"key": "DEMO-7", "reason": "evidence_mismatch"},
+                    {"key": "DEMO-6", "reason": "phase_not_ready"},
+                    {"key": "DEMO-3", "reason": "evidence_mismatch"},
+                ],
+            },
+        )
+
+    def test_duplicate_key_after_valid_records_raises_in_both_modes(self):
+        records = [
+            {"key": "DEMO-1", "phase": "ready", "evidence": "test receipt"},
+            {"key": "DEMO-DUP", "phase": "waiting", "evidence": "none"},
+            {"key": "DEMO-DUP", "phase": "ready", "evidence": "test receipt"},
+        ]
+        for explain in (False, True):
+            with self.subTest(explain=explain):
+                with self.assertRaisesRegex(ValueError, "duplicate key 'DEMO-DUP'"):
+                    summarize(records, explain=explain)
+
+    def test_missing_required_fields_raise_in_both_modes(self):
+        valid = {"key": "DEMO-1", "phase": "ready", "evidence": "test receipt"}
+        second_record = {"key": "DEMO-2", "phase": "waiting", "evidence": "none"}
+        for explain in (False, True):
+            for missing_field in ("key", "phase", "evidence"):
+                with self.subTest(explain=explain, missing_field=missing_field):
+                    invalid = second_record.copy()
+                    del invalid[missing_field]
+                    with self.assertRaisesRegex(ValueError, "record 2 requires"):
+                        summarize([valid, invalid], explain=explain)
 
 
 class AuditSummaryCliTests(unittest.TestCase):
@@ -28,11 +124,7 @@ class AuditSummaryCliTests(unittest.TestCase):
 
     def test_readme_sample(self):
         self.assert_summary(
-            [
-                {"key": "DEMO-1", "phase": "waiting", "evidence": "none"},
-                {"key": "DEMO-2", "phase": "ready", "evidence": "test receipt"},
-                {"key": "DEMO-3", "phase": "ready", "evidence": "none"},
-            ],
+            README_RECORDS,
             {"waiting": 1, "ready": 2},
             ["DEMO-2"],
         )
