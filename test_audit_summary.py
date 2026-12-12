@@ -317,6 +317,29 @@ class AuditSummaryCliTests(unittest.TestCase):
                 self.assertEqual(result.stdout, b"")
                 self.assertIn(b"record 8", result.stderr)
 
+    def test_non_string_key_or_phase_rejects_batch_in_all_cli_modes(self):
+        valid = {"key": "VALID", "phase": "ready", "evidence": "test receipt"}
+        second = {"key": "SECOND", "phase": "waiting", "evidence": "test receipt"}
+        invalid_values = (None, False, 7, [{"value": False}], {"values": [7]})
+        diagnostic = b"record 2 requires a string key, a string phase"
+
+        for field in ("key", "phase"):
+            for value in invalid_values:
+                input_text = json.dumps([valid, {**second, field: value}])
+                for args in CLI_MODES:
+                    with self.subTest(args=args, field=field, value=value):
+                        result = self.run_cli(input_text, *args)
+                        self.assertEqual(result.returncode, 1, result.stderr)
+                        self.assertEqual(result.stdout, b"")
+                        self.assertIn(diagnostic, result.stderr)
+
+        self.assert_summary_modes(
+            [valid, second],
+            {"waiting": 1, "ready": 1},
+            ["VALID"],
+            [{"key": "SECOND", "reason": "phase_not_ready"}],
+        )
+
     def test_empty_batch(self):
         self.assert_summary_modes([], {"waiting": 0, "ready": 0}, [], [])
 
