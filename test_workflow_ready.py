@@ -20,6 +20,10 @@ class WorkflowReadyTests(unittest.TestCase):
         self.assertEqual(count_ready(statuses), 2)
         self.assertEqual(count_ready(blank_statuses), 0)
 
+    def test_ignores_unicode_near_matches(self):
+        statuses = ["ＲＥＡＤＹ", "rea\u200bdy", "ready！", " READY ", "ready"]
+        self.assertEqual(count_ready(statuses), 2)
+
     def test_counts_duplicate_ready_entries_individually(self):
         self.assertEqual(count_ready(["ready", "ready", "waiting", "ready"]), 3)
 
