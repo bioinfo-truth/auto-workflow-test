@@ -13,6 +13,13 @@ class WorkflowReadyTests(unittest.TestCase):
     def test_ignores_nonmatching_statuses(self):
         self.assertEqual(count_ready(["waiting", "not ready", "already", "ready!", "", " "]), 0)
 
+    def test_ignores_blank_and_partial_matches_in_mixed_batch(self):
+        blank_statuses = ["", "  ", "\t\n"]
+        statuses = [*blank_statuses, "not ready", "ready now", " READY ", "ready"]
+
+        self.assertEqual(count_ready(statuses), 2)
+        self.assertEqual(count_ready(blank_statuses), 0)
+
     def test_counts_duplicate_ready_entries_individually(self):
         self.assertEqual(count_ready(["ready", "ready", "waiting", "ready"]), 3)
 
