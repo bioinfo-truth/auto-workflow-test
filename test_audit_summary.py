@@ -179,6 +179,36 @@ class AuditSummaryCliTests(unittest.TestCase):
             ],
         )
 
+    def test_unicode_keys_preserve_exact_identity_in_all_cli_modes(self):
+        records = [
+            {"key": "审计-01", "phase": "waiting", "evidence": "test receipt"},
+            {"key": "审计-０１", "phase": "ready", "evidence": "test receipt"},
+        ]
+        distinct_input = json.dumps(records, ensure_ascii=False)
+        duplicate_input = json.dumps([*records, records[0]], ensure_ascii=False)
+
+        for args in CLI_MODES:
+            with self.subTest("distinct keys", args=args):
+                expected = {
+                    "phase_counts": {"waiting": 1, "ready": 1},
+                    "acceptable_keys": ["审计-０１"],
+                }
+                if "--explain" in args:
+                    expected["rejections"] = [
+                        {"key": "审计-01", "reason": "phase_not_ready"},
+                    ]
+
+                result = self.run_cli(distinct_input, *args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr, b"")
+                self.assertEqual(json.loads(result.stdout.decode("utf-8")), expected)
+
+            with self.subTest("exact duplicate", args=args):
+                result = self.run_cli(duplicate_input, *args)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(result.stdout, b"")
+                self.assertIn("duplicate key '审计-01'", result.stderr.decode("utf-8"))
+
     def test_empty_batch(self):
         self.assert_summary_modes([], {"waiting": 0, "ready": 0}, [], [])
 
