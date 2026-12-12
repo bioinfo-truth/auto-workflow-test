@@ -1,0 +1,22 @@
+name: Isolated PR 25 tests
+on:
+  push:
+    branches: ['codex/work-hook-20261212-0752-ci']
+    paths: ['.github/workflows/isolated-work-24.yml']
+permissions: {}
+jobs:
+  unittest:
+    if: github.repository == 'bioinfo-truth/auto-workflow-test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Test the two reviewed snapshots
+        shell: bash
+        run: |
+          set -eu
+          for sha in 97d0885afc1cf78426f45d77873f8241522e5fc367af89a7ecf7ed382af40b08 659b2a8f91060b034e407b6488fcee9cc8ab379a58cb653ec05034c55d3f0c84; do
+            echo "Testing $sha"
+            mkdir "$sha"
+            curl -fsSL "https://api.github.com/repos/bioinfo-truth/auto-workflow-test/tarball/$sha" | tar -xz --strip-components=1 -C "$sha"
+            (cd "$sha" && python3 -B -m unittest discover -s . -v)
+          done
