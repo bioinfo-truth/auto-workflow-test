@@ -171,6 +171,35 @@ class AuditSummaryApiTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "record 2 requires"):
                         summarize([valid, invalid], explain=explain)
 
+    def test_non_string_key_or_phase_rejects_batch_in_both_api_modes(self):
+        valid = {"key": "VALID", "phase": "ready", "evidence": "test receipt"}
+        second = {"key": "SECOND", "phase": "waiting", "evidence": "test receipt"}
+        invalid_values = (
+            None,
+            False,
+            7,
+            [{"value": False}],
+            {"values": [7]},
+        )
+        diagnostic = "record 2 requires a string key, a string phase"
+
+        for options in ({}, {"explain": True}):
+            for field in ("key", "phase"):
+                for value in invalid_values:
+                    with self.subTest(options=options, field=field, value=value):
+                        records = [valid.copy(), {**second, field: deepcopy(value)}]
+                        original_records = deepcopy(records)
+
+                        with self.assertRaisesRegex(ValueError, diagnostic):
+                            summarize(records, **options)
+
+                        self.assertEqual(records, original_records)
+                        # JSON distinguishes booleans from equal integers, even when nested.
+                        self.assertEqual(
+                            json.dumps(records, sort_keys=True),
+                            json.dumps(original_records, sort_keys=True),
+                        )
+
 
 class AuditSummaryCliTests(unittest.TestCase):
     def run_cli(self, input_text, *args):
