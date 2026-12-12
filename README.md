@@ -38,13 +38,65 @@ Expected stdout:
 Run `python3 audit_summary.py --pretty` with the same input for indented,
 multi-line JSON. The default output stays on one line.
 
+### Explain rejections
+
+Use `--explain` to add a `rejections` array with the `key` and `reason` for
+each rejected record, in input order. Accepted records appear in
+`acceptable_keys`. The array is empty when there are no rejections, including
+for an empty batch.
+
+- `phase_not_ready` means the phase differs from `ready`.
+- `evidence_mismatch` means the phase is `ready` and the evidence differs from
+  `test receipt`.
+
+Combine `--explain` and `--pretty` in either order to indent the same result.
+
+```sh
+python3 audit_summary.py --explain --pretty <<'JSON'
+[
+  {"key": "DEMO-1", "phase": "waiting", "evidence": "none"},
+  {"key": "DEMO-2", "phase": "ready", "evidence": "test receipt"},
+  {"key": "DEMO-3", "phase": "ready", "evidence": "none"}
+]
+JSON
+```
+
+The command prints this JSON followed by a newline.
+
+```json
+{
+  "phase_counts": {
+    "waiting": 1,
+    "ready": 2
+  },
+  "acceptable_keys": [
+    "DEMO-2"
+  ],
+  "rejections": [
+    {
+      "key": "DEMO-1",
+      "reason": "phase_not_ready"
+    },
+    {
+      "key": "DEMO-3",
+      "reason": "evidence_mismatch"
+    }
+  ]
+}
+```
+
+Rejections are valid records that fail the acceptance rule. They count toward
+their phase totals, and the CLI still exits `0`.
+
+### Output and validation
+
 On success, the CLI exits 0 and writes one JSON object. `phase_counts` always
 includes `waiting` and `ready` and counts any other phase present in the input.
 `acceptable_keys` lists the accepted keys in input order. An empty array
 produces `{"phase_counts": {"waiting": 0, "ready": 0}, "acceptable_keys": []}`.
-A repeated key anywhere in the batch causes exit status 1, a diagnostic naming
-the key on stderr, and empty stdout. Invalid input also exits 1 with a
-diagnostic on stderr and empty stdout.
+Invalid batches, such as malformed JSON, missing required fields, or duplicate
+keys, exit 1 with a diagnostic on stderr and zero bytes on stdout in every
+output mode. A duplicate-key diagnostic names the repeated key.
 
 ### Duplicate keys in one batch
 

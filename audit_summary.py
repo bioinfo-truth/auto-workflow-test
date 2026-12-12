@@ -49,10 +49,13 @@ def summarize(records, *, explain=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Summarize audit records from stdin.")
     parser.add_argument("--pretty", action="store_true", help="indent the JSON output")
+    parser.add_argument(
+        "--explain", action="store_true", help="include rejected keys and reasons"
+    )
     args = parser.parse_args(argv)
 
     try:
-        summary = summarize(json.load(sys.stdin))
+        summary = summarize(json.load(sys.stdin), explain=args.explain)
     except ValueError as error:
         print(f"audit summary: {error}", file=sys.stderr)
         return 1
