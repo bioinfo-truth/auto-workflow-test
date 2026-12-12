@@ -1,3 +1,4 @@
+from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
@@ -54,6 +55,42 @@ class AuditSummaryApiTests(unittest.TestCase):
         explained_summary = {
             **summary,
             "rejections": [{"key": "审计-01", "reason": "phase_not_ready"}],
+        }
+
+        for options, expected in (
+            ({}, summary),
+            ({"explain": False}, summary),
+            ({"explain": True}, explained_summary),
+        ):
+            with self.subTest(options=options):
+                self.assertEqual(summarize(records, **options), expected)
+                self.assertEqual(records, original_records)
+
+    def test_non_string_evidence_is_rejected_in_all_api_modes(self):
+        records = [
+            {"key": "NULL", "phase": "ready", "evidence": None},
+            {"key": "FALSE", "phase": "ready", "evidence": False},
+            {"key": "NUMBER", "phase": "ready", "evidence": 7},
+            {"key": "ARRAY", "phase": "ready", "evidence": ["test receipt"]},
+            {"key": "OBJECT", "phase": "ready", "evidence": {"receipt": "test receipt"}},
+            {"key": "VALID", "phase": "ready", "evidence": "test receipt"},
+            {"key": "WAIT", "phase": "waiting", "evidence": None},
+        ]
+        original_records = deepcopy(records)
+        summary = {
+            "phase_counts": {"waiting": 1, "ready": 6},
+            "acceptable_keys": ["VALID"],
+        }
+        explained_summary = {
+            **summary,
+            "rejections": [
+                {"key": "NULL", "reason": "evidence_mismatch"},
+                {"key": "FALSE", "reason": "evidence_mismatch"},
+                {"key": "NUMBER", "reason": "evidence_mismatch"},
+                {"key": "ARRAY", "reason": "evidence_mismatch"},
+                {"key": "OBJECT", "reason": "evidence_mismatch"},
+                {"key": "WAIT", "reason": "phase_not_ready"},
+            ],
         }
 
         for options, expected in (
