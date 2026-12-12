@@ -246,6 +246,48 @@ class AuditSummaryCliTests(unittest.TestCase):
                 self.assertEqual(result.stdout, b"")
                 self.assertIn("duplicate key '审计-01'", result.stderr.decode("utf-8"))
 
+    def test_cli_distinguishes_non_string_evidence_from_missing_evidence(self):
+        records = [
+            {"key": "NULL", "phase": "ready", "evidence": None},
+            {"key": "FALSE", "phase": "ready", "evidence": False},
+            {"key": "NUMBER", "phase": "ready", "evidence": 7},
+            {"key": "ARRAY", "phase": "ready", "evidence": ["test receipt"]},
+            {"key": "OBJECT", "phase": "ready", "evidence": {"receipt": "test receipt"}},
+            {"key": "VALID", "phase": "ready", "evidence": "test receipt"},
+            {"key": "WAIT", "phase": "waiting", "evidence": None},
+        ]
+        present_input = json.dumps(records)
+        missing_input = json.dumps([*records, {"key": "MISSING", "phase": "ready"}])
+        summary = {
+            "phase_counts": {"waiting": 1, "ready": 6},
+            "acceptable_keys": ["VALID"],
+        }
+        explained_summary = {
+            **summary,
+            "rejections": [
+                {"key": "NULL", "reason": "evidence_mismatch"},
+                {"key": "FALSE", "reason": "evidence_mismatch"},
+                {"key": "NUMBER", "reason": "evidence_mismatch"},
+                {"key": "ARRAY", "reason": "evidence_mismatch"},
+                {"key": "OBJECT", "reason": "evidence_mismatch"},
+                {"key": "WAIT", "reason": "phase_not_ready"},
+            ],
+        }
+
+        for args in CLI_MODES:
+            with self.subTest("present evidence", args=args):
+                expected = explained_summary if "--explain" in args else summary
+                result = self.run_cli(present_input, *args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr, b"")
+                self.assertEqual(json.loads(result.stdout), expected)
+
+            with self.subTest("missing evidence", args=args):
+                result = self.run_cli(missing_input, *args)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(result.stdout, b"")
+                self.assertIn(b"record 8", result.stderr)
+
     def test_empty_batch(self):
         self.assert_summary_modes([], {"waiting": 0, "ready": 0}, [], [])
 
