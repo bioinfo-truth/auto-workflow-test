@@ -41,6 +41,30 @@ class AuditSummaryApiTests(unittest.TestCase):
             },
         )
 
+    def test_unicode_keys_preserve_exact_identity_in_all_modes(self):
+        records = [
+            {"key": "审计-01", "phase": "waiting", "evidence": "test receipt"},
+            {"key": "审计-０１", "phase": "ready", "evidence": "test receipt"},
+        ]
+        original_records = [record.copy() for record in records]
+        summary = {
+            "phase_counts": {"waiting": 1, "ready": 1},
+            "acceptable_keys": ["审计-０１"],
+        }
+        explained_summary = {
+            **summary,
+            "rejections": [{"key": "审计-01", "reason": "phase_not_ready"}],
+        }
+
+        for options, expected in (
+            ({}, summary),
+            ({"explain": False}, summary),
+            ({"explain": True}, explained_summary),
+        ):
+            with self.subTest(options=options):
+                self.assertEqual(summarize(records, **options), expected)
+                self.assertEqual(records, original_records)
+
     def test_empty_batch_has_no_rejections(self):
         self.assertEqual(
             summarize([], explain=True),
