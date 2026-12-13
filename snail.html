@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Berry Works · Slider crank</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#fbf5e5;color:#173e39;font:16px system-ui,sans-serif}
+main {width:min(94%,880px);margin:1.5vh auto}
+header,section,label,footer {display:flex;align-items:center;justify-content:space-between;gap:16px}
+h1 {font:bold clamp(36px,6vw,60px)/1 Georgia,serif;letter-spacing:-.05em;margin:0 0 16px}
+h1 span {color:#c43b31}
+small,footer {font:bold 12px/1.5 system-ui;letter-spacing:.14em;text-transform:uppercase}
+svg {display:block;width:100%;border:4px solid;border-radius:30px;background:#b7dfd2}
+section {padding:22px 0;border-bottom:1px solid #b6bb9f}
+button {font:inherit;font-weight:700;color:white;background:#195b50;border:0;border-radius:32px;box-shadow:0 4px #103731;width:124px;height:52px;cursor:pointer}
+button:active {transform:translateY(3px);box-shadow:none}
+button span {margin-right:10px}
+div {flex:1}
+output {font:bold 21px monospace}
+input {margin:6px 0 0;display:block;width:100%;height:32px;accent-color:#bd382f;cursor:pointer}
+:focus-visible {outline:3px solid #b83426;outline-offset:4px}
+footer {padding:16px 0;letter-spacing:.08em}
+@media(max-width:600px){
+ main {width:94%;margin:6vh auto}
+ header,section {flex-wrap:wrap;gap:10px}
+ header small {order:-1;width:100%}
+ div {order:-1;flex-basis:100%;margin-bottom:12px}
+ svg {border-radius:18px;border-width:2px}
+ footer {font-size:10px;gap:5px}
+}
+</style>
+<main>
+<header><h1>Berry Works<span>.</span></h1><small>Mechanical garden &nbsp; / &nbsp; 01</small></header>
+<svg viewBox="-65 -147 350 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="scene" stroke="#263e34" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+<title id="scene">A brass slider crank carries a snail toward a strawberry in a miniature meadow.</title>
+<defs>
+ <linearGradient id="brass" x2=".3" y2="1">
+  <stop stop-color="#fff3a9"/><stop offset=".38" stop-color="#eeb750"/><stop offset=".7" stop-color="#ffdc79"/><stop offset="1" stop-color="#b67129"/>
+ </linearGradient>
+ <linearGradient id="wood" x2="0" y2="1">
+  <stop stop-color="#408377"/><stop offset="1" stop-color="#19453e"/>
+ </linearGradient>
+ <radialGradient id="glaze" cx=".34" cy=".24" r=".8">
+  <stop stop-color="#ffab73"/><stop offset="1" stop-color="#d65330"/>
+ </radialGradient>
+ <g id="bolt">
+  <circle r="6" fill="url(#brass)"/><circle r="3.4" fill="#ffe6a0" stroke-width=".9"/>
+  <path d="M-1.6 1.6L1.6 -1.6"/>
+ </g>
+ <g id="flower" stroke="none">
+  <path fill="#fff9dc" d="M0 0C-17 -1 -7 -12 -2 -4C-6 -16 7 -15 3 -4C12 -11 16 2 4 1C14 9 1 14 1 4C-4 15 -13 5 0 0"/>
+  <circle r="3" fill="#f4b246"/>
+ </g>
+ <path id="leaf" d="M0 0Q-20 -13 -14 -36Q8 -22 0 0" fill="#4d9270"/>
+ <g id="bush">
+  <use href="#leaf" transform="rotate(-42)"/><use href="#leaf" transform="rotate(54)"/>
+  <use href="#leaf"/><path d="M-8 -23L0 0L10 -18" fill="none"/>
+ </g>
+ <path id="seed" d="M0 0q-4 -6 0 -6t0 6" fill="#ffdf85" stroke="#a33524" stroke-width=".6"/>
+ <mask id="nibble" maskUnits="userSpaceOnUse" x="200" y="-100" width="80" height="90" stroke="none">
+  <rect x="200" y="-100" width="80" height="90" fill="white"/>
+  <circle id="bite" cx="211" cy="-42" r="0" fill="black"/>
+ </mask>
+</defs>
+<!-- Enamel landscape -->
+<g stroke="none">
+ <circle cx="-13" cy="-104" r="24" fill="#ffdb7e"/>
+ <path fill="#fff8de" d="M-54 -91q1 -10 14 -9a14 14 0 0 1 27 2q12 -3 14 7Z M140 -117q3 -10 16 -8a14 14 0 0 1 26 2q11 -2 13 6Z"/>
+ <path fill="#93c5a0" d="M-65 -64Q-3 -104 79 -64T211 -87Q245 -115 285 -92V63H-65Z"/>
+ <path fill="#75ac89" d="M-65 -30Q0 -85 111 -51T285 -68V63H-65Z"/>
+ <path fill="#efce92" d="M-65 20H285V63H-65Z"/>
+ <ellipse cx="110" cy="50" rx="158" ry="8" fill="#cca86d"/>
+</g>
+<use href="#bush" x="-46" y="28"/><use href="#bush" x="267" y="26"/>
+<use href="#flower" x="-48" y="-17"/><use href="#flower" x="265" y="-4"/>
+<use href="#flower" transform="translate(251 -109) scale(.7)"/>
+<use href="#flower" transform="translate(29 -117) scale(.5)"/>
+<path d="M70 27V-18H79V27M229 27V-18H238V27" fill="url(#brass)"/>
+<rect x="-39" y="27" width="301" height="23" rx="7" fill="url(#wood)"/>
+<path d="M-32 31H255" stroke="#80b496"/>
+<rect x="64" y="-21" width="196" height="7" rx="3" fill="url(#brass)"/>
+<rect x="93" y="32" width="65" height="13" rx="3" fill="url(#brass)"/>
+<text x="126" y="41.5" text-anchor="middle" stroke="none" fill="#49371f" font-size="8" font-family="serif" font-weight="bold" letter-spacing="1">B · W</text>
+<use href="#bolt" x="75" y="39"/><use href="#bolt" x="244" y="39"/>
+<!-- Strawberry -->
+<g mask="url(#nibble)">
+ <path fill="#e7413c" d="M235 -22C227 -22 211 -36 211 -48Q211 -67 235 -61Q258 -69 259 -49C259 -37 242 -22 235 -22Z"/>
+ <path fill="none" stroke="#ff8871" stroke-width="3" d="M217 -49Q217 -56 225 -56"/>
+ <use href="#seed" x="226" y="-45"/><use href="#seed" x="238" y="-49"/>
+ <use href="#seed" x="250" y="-46"/><use href="#seed" x="244" y="-36"/>
+ <use href="#seed" x="232" y="-36"/><use href="#seed" x="222" y="-38"/>
+ <use href="#seed" x="236" y="-27"/>
+</g>
+<path fill="#56994d" d="M233 -64q-6 -9 4 -16l4 3q-8 7 -4 13q11 -8 17 1l-11 1 5 6 -12 -4 -6 8 -1 -9 -12 -2q8 -8 16 -1Z"/>
+<!-- Slider carriage, local origin at the slider pin -->
+<g id="carriage">
+ <path fill="url(#brass)" d="M-12 -14H12L9 2A9 9 0 0 1 -9 2Z"/>
+ <rect x="-45" y="-29" width="90" height="9" rx="4" fill="url(#wood)"/>
+ <path fill="#ffda75" d="M-44 -30Q-51 -35 -41 -36Q-24 -37 12 -56L35 -42Q48 -29 34 -29Z"/>
+ <g id="head">
+  <path fill="none" stroke-width="3" d="M34 -64L29 -83M46 -64L51 -81"/>
+  <g fill="#fffbe5"><circle cx="29" cy="-83" r="6"/><circle cx="51" cy="-81" r="6"/></g>
+  <g fill="#233930"><circle cx="31" cy="-82" r="2"/><circle cx="53" cy="-80" r="2"/></g>
+  <path fill="#ffda75" d="M11 -42Q23 -48 26 -61C29 -77 57 -73 60 -52L48 -52L53 -46Q44 -34 24 -35"/>
+  <ellipse cx="39" cy="-55" rx="5" ry="3" fill="#fa9166" stroke="none"/>
+  <path id="jaw" fill="#ffda75" d="M45 -47L48 -52H60Q58 -44 48 -44" />
+  <path d="M45 -54Q47 -51 51 -52" fill="none"/>
+ </g>
+ <circle cx="-13" cy="-66" r="34" fill="#923f27"/>
+ <circle cx="-14" cy="-68" r="32" fill="url(#glaze)"/>
+ <path d="M12 -48C-8 -23 -55 -48 -41 -80C-28 -110 14 -91 8 -65C3 -44 -27 -48 -26 -67C-25 -80 -7 -79 -8 -68Q-9 -62 -15 -65" fill="none" stroke="#813e2a" stroke-width="4"/>
+ <path d="M-35 -84Q-26 -96 -12 -92M-5 -90L-2 -88" fill="none" stroke="#ffda97" stroke-width="3"/>
+ <use href="#bolt" x="13" y="-40"/>
+</g>
+<!-- Fixed bearing and rotating flywheel -->
+<circle r="46" fill="url(#wood)"/>
+<circle r="42" fill="none" stroke="#edd481" stroke-dasharray="1 4.5"/>
+<g id="wheel" fill="url(#brass)">
+ <circle r="36" fill="none" stroke="url(#brass)" stroke-width="6"/>
+ <path d="M-35 -4H-4V-35H4V-4H36V4H4V35H-4V4H-35Z"/>
+ <circle r="11"/><use href="#bolt"/>
+</g>
+<line id="rod" stroke-width="11"/>
+<line id="inlay" stroke="#f8cf71" stroke-width="8"/>
+<use id="crankPin" href="#bolt"/>
+<use id="sliderPin" href="#bolt"/>
+</svg>
+<section aria-label="Motion controls">
+<button id="play" type="button"><span aria-hidden="true">▶</span>Play</button>
+<div>
+<label for="angle">Crank angle <output id="degrees" for="angle"></output></label>
+<input id="angle" type="range" min="0" max="360" step="0.1" value="315">
+</div>
+<label>Displacement <output id="distance" for="angle"></output></label>
+</section>
+<footer><span>Radius 36</span><span>Rod 120</span><span>Stroke 72 units</span></footer>
+</main>
+<script id="model">
+// Clockwise degrees, positive x toward the fruit. Ideal planar pins, open
+// assembly. Displacement is measured from the retracted position (84).
+function pose(degrees) {
+  const phase = ((degrees % 360) + 360) % 360;
+  const theta = phase * Math.PI / 180;
+  const x = 36 * Math.cos(theta);
+  const y = 36 * Math.sin(theta);
+  const slider = x + Math.sqrt(120 ** 2 - y ** 2);
+
+  // Smooth decorative motions are keyed to angle, independent of playback.
+  function ease(t) {
+    t = Math.max(0, Math.min(1, t));
+    return t * t * (3 - 2 * t);
+  }
+  const near = Math.min(phase, 360 - phase);
+  const tip = 15 * ease(1 - near / 55);
+  const jaw = 24 * ease((phase - 300) / 30) * ease((360 - phase) / 24);
+  const bite = 7 * ease((phase - 349) / 11) + 7 * ease((165 - phase) / 60);
+  return {phase, x, y, slider, displacement: slider - 84, tip, jaw, bite};
+}
+</script>
+<script>
+const element = id => document.getElementById(id);
+const angle = element('angle');
+const play = element('play');
+function draw() {
+  const p = pose(angle.valueAsNumber);
+  element('degrees').value = angle.valueAsNumber.toFixed(1) + '°';
+  element('distance').value = p.displacement.toFixed(1) + ' u';
+  angle.setAttribute('aria-valuetext', element('degrees').value);
+  element('wheel').setAttribute('transform', 'rotate(' + p.phase + ')');
+  element('carriage').setAttribute('transform', 'translate(' + p.slider + ' 0)');
+  element('head').setAttribute('transform', 'rotate(' + p.tip + ' 22 -40)');
+  element('jaw').setAttribute('transform', 'rotate(' + p.jaw + ' 48 -52)');
+  element('bite').setAttribute('r', p.bite);
+  for (const id of ['rod', 'inlay']) {
+    const line = element(id);
+    line.setAttribute('x1', p.x);
+    line.setAttribute('y1', p.y);
+    line.setAttribute('x2', p.slider);
+    line.setAttribute('y2', 0);
+  }
+  element('crankPin').setAttribute('transform', 'translate(' + p.x + ' ' + p.y + ')');
+  element('sliderPin').setAttribute('transform', 'translate(' + p.slider + ' 0)');
+}
+
+let frame = null;
+function pause() {
+  cancelAnimationFrame(frame);
+  frame = null;
+  play.innerHTML = '<span aria-hidden="true">▶</span>Play';
+}
+play.onclick = () => {
+  if (frame !== null) return pause();
+  play.innerHTML = '<span aria-hidden="true">Ⅱ</span>Pause';
+  const start = performance.now();
+  const initial = angle.valueAsNumber;
+  function tick(now) {
+    angle.value = (initial + Math.max(0, now - start) * 0.06) % 360;
+    draw();
+    frame = requestAnimationFrame(tick);
+  }
+  frame = requestAnimationFrame(tick);
+};
+angle.onpointerdown = pause;
+angle.oninput = () => { pause(); draw(); };
+draw();
+</script>
+</html>
