@@ -5,9 +5,9 @@ import unittest
 
 
 class DeliveryReportTests(unittest.TestCase):
-    def run_report(self, payload, *args):
+    def run_report(self, payload, limit="5"):
         return subprocess.run(
-            [sys.executable, "-B", "delivery_report.py", "--limit", "5", *args],
+            [sys.executable, "-B", "delivery_report.py", "--limit", limit],
             input=payload,
             text=True,
             capture_output=True,
@@ -53,17 +53,27 @@ class DeliveryReportTests(unittest.TestCase):
     def test_duplicate_key(self):
         self.assert_invalid('[{"key":"x","team":"x","seconds":1},{"key":"x","team":"y","seconds":2}]')
 
+    def test_duplicate_key_with_line_break(self):
+        row = {"key": "a\nb", "team": "x", "seconds": 1}
+        self.assert_invalid(json.dumps([row, row]))
+
+    def test_invalid_json_constant_in_extra_field(self):
+        self.assert_invalid('[{"key":"x","team":"y","seconds":0,"extra":NaN}]')
+
     def test_boolean_seconds(self):
         self.assert_invalid('[{"key":"x","team":"x","seconds":true}]')
 
     def test_malformed_json(self):
         self.assert_invalid("[")
 
+    def test_negative_limit_uses_argument_error(self):
+        result = self.run_report("[]", "-1")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("usage:", result.stderr)
+
     def test_invalid_limit_uses_argument_error(self):
-        result = subprocess.run(
-            [sys.executable, "-B", "delivery_report.py", "--limit", "bad"],
-            input="[]", text=True, capture_output=True, check=False
-        )
+        result = self.run_report("[]", "bad")
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, "")
         self.assertIn("usage:", result.stderr)

@@ -24,7 +24,7 @@ def _validate(data):
             if not isinstance(value, str) or not value:
                 raise ValueError(f"row {index} {field} must be a nonempty string")
         if row["key"] in seen:
-            raise ValueError(f"duplicate key: {row['key']}")
+            raise ValueError(f"row {index} has a duplicate key")
         seen.add(row["key"])
         seconds = row["seconds"]
         if isinstance(seconds, bool) or not isinstance(seconds, int) or seconds < 0:
@@ -32,13 +32,20 @@ def _validate(data):
     return data
 
 
+def _reject_constant(value):
+    # Python's decoder accepts NaN and infinities as extensions to JSON.
+    raise ValueError(f"invalid JSON constant {value}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, required=True)
     args = parser.parse_args(argv)
+    if args.limit < 0:
+        parser.error("--limit must be nonnegative")
     try:
-        data = _validate(json.load(sys.stdin))
-    except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+        data = _validate(json.load(sys.stdin, parse_constant=_reject_constant))
+    except (ValueError, RecursionError) as exc:
         print(f"delivery report: {exc}", file=sys.stderr)
         return 1
     report = {
