@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afterimage · Motion studies</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; color: #151515; background: #f5f4ef; font: 16px Arial, sans-serif }
+main { width: min(92%, 1080px); margin: 3vh auto }
+header, section, footer, nav, button, label { display: flex; align-items: center }
+header, section, footer { justify-content: space-between }
+header, output, label, small { font: bold 12px monospace; letter-spacing: .07em; text-transform: uppercase }
+header { border-bottom: 1px solid; padding-bottom: 12px }
+header span:first-child::before { content: '◉'; margin-right: 9px; font-size: 17px }
+h1 { font-size: clamp(48px, 9vw, 108px); letter-spacing: -.08em; line-height: 1; margin: .16em 0 .25em -.05em }
+#mark { width: 17%; height: 5.8vw; max-height: 75px }
+canvas { display: block; width: 100%; image-rendering: pixelated }
+nav { gap: 8px; flex-wrap: wrap; padding: 17px 0; border-bottom: 1px solid }
+button, label { gap: 9px; min-height: 46px; cursor: pointer }
+button { justify-content: center; background: transparent; border: 1px solid; border-radius: 30px;
+         font: bold 15px Arial, sans-serif; padding: 0 21px; color: inherit }
+button:hover, label:hover { background: #deddd8 }
+#toggle { color: white; background: #151515; width: 122px }
+#toggle:hover { background: #383838 }
+button svg { height: 15px; width: 15px; fill: currentColor }
+label { margin-left: auto; padding: 0 5px }
+input { appearance: none; margin: 0; width: 38px; height: 22px; border: 1px solid;
+        border-radius: 14px; padding: 3px; cursor: pointer }
+input::before { content: ''; display: block; width: 14px; height: 14px; border-radius: 50%; background: black }
+input:checked { background: black }
+input:checked::before { background: white; transform: translateX(16px) }
+:focus-visible { outline: 3px double black; outline-offset: 3px }
+output { margin-left: 14px; white-space: nowrap }
+footer { margin-top: 16px; gap: 16px }
+p { margin: 0; line-height: 1.45 }
+small { white-space: nowrap }
+@media(max-width: 760px) {
+  main { margin: 5vh auto }
+  section { padding: 20px 0 }
+  nav { justify-content: space-between; padding-bottom: 8px }
+  button, #toggle { flex: 1 0 28%; padding: 0 4px; font-size: 14px; gap: 5px }
+  label { margin-left: 0; padding: 0 }
+  output { order: 1; margin: 0 }
+  footer { align-items: start; flex-direction: column; margin-top: 22px }
+  header, output, label, small { font-size: 11px }
+}
+</style>
+<main>
+  <header><span>Motion studies</span><span>Experiment 01 / 01</span></header>
+  <section>
+    <h1>Afterimage</h1>
+    <svg id="mark" viewBox="0 0 180 72" aria-hidden="true"></svg>
+  </section>
+  <canvas aria-label="Binary random dots hiding a four-letter word in motion" aria-describedby="hint"></canvas>
+  <nav aria-label="Playback and signal">
+    <button id="toggle"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg><span></span></button>
+    <button id="step"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 1v14l9-7zM12 1h2v14h-2z"/></svg>Step</button>
+    <button id="reset"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5a6 6 0 1 1-.8 5M3 1v5h5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Reset</button>
+    <output aria-live="off"></output>
+    <label><input type="checkbox" id="diagnostic">Diagnostic</label>
+  </nav>
+  <footer><p id="hint"></p><small>320 × 128 &nbsp; / &nbsp; 16 fps</small></footer>
+</main>
+<script id="model">
+const motion = (() => {
+  const width = 320, height = 128;
+  // Block glyphs, one bit per cell from left to right.
+  const letters = [
+    [0b10001,0b10001,0b10001,0b10101,0b10101,0b11111,0b01010],
+    [0b01110,0b11011,0b10001,0b11111,0b10001,0b10001,0b10001],
+    [0b10001,0b10001,0b10001,0b10001,0b11011,0b01010,0b00100],
+    [0b11111,0b10000,0b10000,0b11110,0b10000,0b10000,0b11111]
+  ];
+  const mask = new Uint8Array(width * height);
+  letters.forEach((rows, letter) => {
+    rows.forEach((row, y) => {
+      for (let x = 0; x < 5; x++) {
+        if (!(row & (16 >> x))) continue;
+        for (let dy = 0; dy < 12; dy++) {
+          const start = (22 + y * 12 + dy) * width + 22 + letter * 72 + x * 12;
+          mask.fill(1, start, start + 12);
+        }
+      }
+    });
+  });
+
+  // Counter-based hash (Murmur3 finalizer). Both regions sample the same
+  // fair bit stream. Each letter pixel holds for ten ticks, staggered so
+  // the whole word never refreshes together. Seeking needs no prior state.
+  function frame(tick, seed = 0x57415645) {
+    const bits = new Uint8Array(mask.length);
+    for (let i = 0; i < bits.length; i++) {
+      const time = mask[i] ? Math.floor((tick + (Math.imul(i, 0x9e3779b1) >>> 0) % 10) / 10) : tick;
+      let n = seed ^ Math.imul(i, 0x9e3779b1) ^ Math.imul(time, 0x85ebca77);
+      n = Math.imul(n ^ (n >>> 16), 0x85ebca6b);
+      n = Math.imul(n ^ (n >>> 13), 0xc2b2ae35);
+      bits[i] = (n ^ (n >>> 16)) & 1;
+    }
+    return bits;
+  }
+
+  // Accumulate observed changes only. No glyph information needed.
+  function signal(tick) {
+    const changes = new Uint8Array(mask.length);
+    let previous = frame(tick - 10);
+    for (let t = tick - 9; t <= tick; t++) {
+      const next = frame(t);
+      for (let i = 0; i < changes.length; i++) changes[i] += next[i] ^ previous[i];
+      previous = next;
+    }
+    return changes;
+  }
+  return {width, height, mask, frame, signal};
+})();
+</script>
+<script>
+window.motion = motion;
+const mark = document.querySelector('#mark');
+for (let i = 0; i < 35; i++) {
+  const y = 36 + 18 * Math.sin(i * Math.PI / 17);
+  mark.innerHTML += '<path stroke="currentColor" stroke-width="3" d="M' + (5+i*5) + ' ' + (y-17) + 'v34"/>';
+}
+const canvas = document.querySelector('canvas');
+canvas.width = motion.width;
+canvas.height = motion.height;
+const context = canvas.getContext('2d');
+const image = context.createImageData(canvas.width, canvas.height);
+const diagnostic = document.querySelector('#diagnostic');
+const toggle = document.querySelector('#toggle');
+let tick = 0, timer;
+
+function draw() {
+  const show = diagnostic.checked;
+  const values = show ? motion.signal(tick) : motion.frame(tick);
+  for (let i = 0; i < values.length; i++) {
+    const gray = Math.round(values[i] * (show ? 25.5 : 255));
+    image.data.fill(gray, 4*i, 4*i+3);
+    image.data[4*i+3] = 255;
+  }
+  context.putImageData(image, 0, 0);
+  document.querySelector('output').value = 'Frame ' + String(tick).padStart(5, '0');
+}
+
+function mode() {
+  document.querySelector('#hint').textContent = diagnostic.checked
+    ? 'Diagnostic · Brighter dots changed more often over the last 10 steps. Dark areas held still.'
+    : 'Let your gaze rest near the center as the dots move. Look for four letters that linger.';
+  draw();
+}
+function play(on) {
+  clearInterval(timer);
+  timer = on ? setInterval(() => { tick++; draw(); }, 1000 / 16) : null;
+  toggle.querySelector('span').textContent = on ? 'Pause' : 'Play';
+  toggle.querySelector('path').setAttribute('d', on ? 'M2 1h4v14H2zM10 1h4v14h-4z' : 'M3 1v14l11-7z');
+}
+toggle.onclick = () => play(!timer);
+document.querySelector('#step').onclick = () => { play(false); tick++; draw(); };
+document.querySelector('#reset').onclick = () => { play(false); tick = 0; draw(); };
+diagnostic.onchange = mode;
+mode();
+play(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+</script>
+</html>
