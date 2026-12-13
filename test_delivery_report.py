@@ -1,0 +1,74 @@
+import json
+import subprocess
+import sys
+import unittest
+
+
+class DeliveryReportTests(unittest.TestCase):
+    def run_report(self, payload, *args):
+        return subprocess.run(
+            [sys.executable, "-B", "delivery_report.py", "--limit", "5", *args],
+            input=payload,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+
+    def test_valid_multiteam_report(self):
+        rows = [
+            {"key": "a", "team": "red", "seconds": 8},
+            {"key": "b", "team": "blue", "seconds": 2},
+        ]
+        result = self.run_report(json.dumps(rows))
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(json.loads(result.stdout), {
+            "latency": {"p50": 2, "p95": 8},
+            "breaches": ["a"],
+            "teams": {
+                "red": {"count": 1, "total": 8, "max": 8},
+                "blue": {"count": 1, "total": 2, "max": 2},
+            },
+        })
+
+    def test_empty_array(self):
+        result = self.run_report("[]")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(json.loads(result.stdout), {
+            "latency": {"p50": None, "p95": None}, "breaches": [], "teams": {}
+        })
+
+    def assert_invalid(self, payload):
+        result = self.run_report(payload)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(len(result.stderr.splitlines()), 1)
+        self.assertTrue(result.stderr.startswith("delivery report: "))
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_bad_second_row_is_atomic(self):
+        self.assert_invalid('[{"key":"ok","team":"x","seconds":1},{"key":"bad","team":"x"}]')
+
+    def test_duplicate_key(self):
+        self.assert_invalid('[{"key":"x","team":"x","seconds":1},{"key":"x","team":"y","seconds":2}]')
+
+    def test_boolean_seconds(self):
+        self.assert_invalid('[{"key":"x","team":"x","seconds":true}]')
+
+    def test_malformed_json(self):
+        self.assert_invalid("[")
+
+    def test_invalid_limit_uses_argument_error(self):
+        result = subprocess.run(
+            [sys.executable, "-B", "delivery_report.py", "--limit", "bad"],
+            input="[]", text=True, capture_output=True, check=False
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("usage:", result.stderr)
+        self.assertNotIn("delivery report:", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
