@@ -4,6 +4,13 @@ from delivery_clock import format_elapsed, parse_elapsed
 
 
 class FormatElapsedTests(unittest.TestCase):
+    def test_long_hours(self):
+        for digits in (4300, 4301):
+            with self.subTest(digits=digits):
+                seconds = 3600 * 10**(digits - 1)
+                expected = "1" + "0" * (digits - 1) + ":00:00"
+                self.assertEqual(format_elapsed(seconds), expected)
+
     def test_elapsed_time(self):
         for seconds, expected in (
             (0, "00:00:00"),
@@ -29,6 +36,12 @@ class FormatElapsedTests(unittest.TestCase):
 
 
 class ParseElapsedTests(unittest.TestCase):
+    def test_long_hours(self):
+        for digits in (4300, 4301):
+            with self.subTest(digits=digits):
+                text = "1" + "0" * (digits - 1) + ":00:00"
+                self.assertEqual(parse_elapsed(text), 3600 * 10**(digits - 1))
+
     def test_round_trip(self):
         for seconds in (0, 59, 60, 3599, 3600, 86400, 360001, 10**100 * 3600 + 3599):
             with self.subTest(seconds=seconds):

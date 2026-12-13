@@ -1,6 +1,7 @@
 """Format and parse elapsed durations for delivery reports."""
 
 import re
+from decimal import Decimal
 
 
 def format_elapsed(seconds: int) -> str:
@@ -12,7 +13,9 @@ def format_elapsed(seconds: int) -> str:
 
     hours, remainder = divmod(seconds, 3600)
     minutes, seconds = divmod(remainder, 60)
-    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+    # Decimal converts integer hours exactly in both directions without
+    # changing Python's process-wide limit on int/string conversions.
+    return f"{Decimal(hours):02f}:{minutes:02d}:{seconds:02d}"
 
 
 def parse_elapsed(text: str) -> int:
@@ -24,5 +27,5 @@ def parse_elapsed(text: str) -> int:
     if match is None:
         raise ValueError("expected a canonical HH:MM:SS duration")
 
-    hours, minutes, seconds = map(int, match.groups())
-    return hours * 3600 + minutes * 60 + seconds
+    hours, minutes, seconds = match.groups()
+    return int(Decimal(hours)) * 3600 + int(minutes) * 60 + int(seconds)
