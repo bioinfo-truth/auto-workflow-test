@@ -44,7 +44,8 @@ def main(argv=None):
     if args.limit < 0:
         parser.error("--limit must be nonnegative")
     try:
-        data = _validate(json.load(sys.stdin, parse_constant=_reject_constant))
+        payload = sys.stdin.buffer.read().decode("utf-8")
+        data = _validate(json.loads(payload, parse_constant=_reject_constant))
     except (ValueError, RecursionError) as exc:
         print(f"delivery report: {exc}", file=sys.stderr)
         return 1

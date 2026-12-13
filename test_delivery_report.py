@@ -9,7 +9,7 @@ class DeliveryReportTests(unittest.TestCase):
         return subprocess.run(
             [sys.executable, "-B", "delivery_report.py", "--limit", limit],
             input=payload,
-            text=True,
+            text=isinstance(payload, str),
             capture_output=True,
             check=False,
         )
@@ -49,6 +49,27 @@ class DeliveryReportTests(unittest.TestCase):
 
     def test_bad_second_row_is_atomic(self):
         self.assert_invalid('[{"key":"ok","team":"x","seconds":1},{"key":"bad","team":"x"}]')
+
+    def test_invalid_utf8_in_second_row_is_atomic(self):
+        payload = (b'[{"key":"a","team":"red","seconds":7},'
+                   b'{"key":"b","team":"%s","seconds":1}]')
+        for invalid in (b"\xff", b"\xc3", b"\xed\xa0\x80"):
+            with self.subTest(invalid=invalid):
+                result = self.run_report(payload % invalid)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, b"")
+                self.assertEqual(len(result.stderr.splitlines()), 1)
+                self.assertRegex(result.stderr, rb"^delivery report: \S")
+                self.assertNotIn(b"Traceback", result.stderr)
+
+    def test_valid_utf8_preserves_key_and_team(self):
+        payload = '[{"key":"café","team":"蓝","seconds":7}]'.encode("utf-8")
+        result = self.run_report(payload)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, b"")
+        report = json.loads(result.stdout)
+        self.assertEqual(report["breaches"], ["café"])
+        self.assertEqual(report["teams"], {"蓝": {"count": 1, "total": 7, "max": 7}})
 
     def test_duplicate_key(self):
         self.assert_invalid('[{"key":"x","team":"x","seconds":1},{"key":"x","team":"y","seconds":2}]')
