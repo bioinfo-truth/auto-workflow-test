@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Metro · Lumen City</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#58e1ce;--b:#ff987b;--muted:#a3b6ca;--edge:#2a394d}
+body{margin:auto;max-width:1240px;padding:2vh 3vw;background:#090f19;color:#eff5fb;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:14px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3vw,40px);letter-spacing:-.045em}
+h2{font-size:23px;letter-spacing:-.03em}
+small,dt,#mode{font:600 12px/1.5 monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+#mode{color:var(--a)}
+time{font:26px monospace}
+main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px}
+section,aside,footer{background:#101b2b;border:1px solid var(--edge);border-radius:18px;overflow:hidden}
+section{display:grid;grid-template-rows:auto 1fr}
+nav,footer,article{padding:14px}
+nav{justify-content:flex-start;gap:24px;font-weight:600;border-bottom:1px solid var(--edge)}
+.a{color:var(--a)}.b{color:var(--b)}
+nav span:before{content:"";display:inline-block;width:24px;border-top:4px solid;margin:0 8px 4px 0;border-radius:4px}
+svg{width:100%;align-self:center;display:block}
+text{fill:white;font:600 19px system-ui;paint-order:stroke;stroke:#101b2b;stroke-width:5px;stroke-linejoin:round}
+.train{cursor:pointer}
+.train:focus-visible circle{stroke:white}
+article+article{border-top:1px solid var(--edge)}
+button{font:inherit;font-weight:650;border:1px solid #42536a;border-radius:10px;background:#19283d;padding:9px;cursor:pointer;flex:1}
+button:hover{border-color:white}
+button[aria-pressed=true]{background:currentColor;border-color:transparent}
+button span{color:inherit}
+button[aria-pressed=true] span{color:#071220}
+:focus-visible{outline:3px solid #ffe88b;outline-offset:2px}
+#fleet{margin:12px 0 18px;gap:8px}
+p,dd{color:var(--muted)}
+dl{margin:14px 0 0;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px}
+dd{margin:0;color:white}
+#wait{color:var(--b);font-size:22px;font-weight:650}
+footer{margin:10px 0;gap:20px}
+#play{flex:none;background:#edf4ff;color:#101b2b;width:110px}
+input{flex:1;min-width:0;accent-color:var(--a);height:36px;cursor:pointer}
+.note{font-size:14px}
+@media(max-width:900px){
+body{max-width:720px;padding:10px 12px}
+main{display:contents}
+body{display:flex;flex-direction:column}
+header{margin-bottom:12px}
+nav,article,footer{padding:8px 12px}
+footer{order:1;gap:8px;margin:10px 0}
+aside{order:2}.note{order:3;margin-top:12px}
+#play{width:86px}
+#fleet{margin:8px 0}
+h2{font-size:20px}
+dl{margin-top:8px;gap:2px}
+time{font-size:22px}
+text{font-size:23px}
+}
+</style>
+<header>
+  <div><small>Lumen City &nbsp; / &nbsp; Rail atlas</small><h1>Night Metro</h1></div>
+  <div style="text-align:right"><div id="mode">● Running</div><time id="clock"></time></div>
+</header>
+<main>
+<section aria-label="Rail map">
+<nav aria-label="Lines"><span class="a">A · Quay</span><span class="b">B · Ridge</span></nav>
+<svg viewBox="0 0 720 440" aria-label="Lumen City routes and selectable trains">
+  <defs>
+    <pattern id="streets" width="110" height="84" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
+      <path d="M0 0H110V84H0Z M40 0V84 M0 36H110" stroke="#203046" fill="none" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect width="720" height="440" fill="url(#streets)"/>
+  <path d="M-20 177 C190 160 120 460 366 310 S514 100 750 140" stroke="#184663" stroke-width="52" fill="none"/>
+  <text x="505" y="210" transform="rotate(-38 505 210)" style="stroke:none;fill:#90bbd5;font:italic 21px Georgia">River Lux</text>
+  <g id="tracks"></g><g id="stops"></g><g id="trains"></g><use id="highlight" pointer-events="none" aria-hidden="true"/>
+</svg>
+</section>
+<aside>
+<article>
+  <small>Track a train</small>
+  <div class="row" id="fleet"></div>
+  <h2 id="heading"></h2>
+  <p id="station"></p>
+  <dl><dt>Next stop</dt><dd id="next"></dd><dt id="event"></dt><dd id="count"></dd></dl>
+</article>
+<article>
+  <small>Transfer at Union</small>
+  <h2><span class="a">A1</span> → <span class="b" id="ride"></span> to Summit</h2>
+  <p>Next A1 arrival · 3 s walk</p>
+  <dl>
+    <dt>Arrive</dt><dd id="arrival"></dd>
+    <dt>Ready</dt><dd id="ready"></dd>
+    <dt>Depart</dt><dd id="departure"></dd>
+    <dt>Platform wait</dt><dd id="wait"></dd>
+  </dl>
+</article>
+</aside>
+</main>
+<footer>
+  <button id="play">Pause</button>
+  <label for="seek">0 s</label>
+  <input id="seek" type="range" min="0" max="128" step=".1" value="0" aria-label="Cycle time in seconds">
+  <span>128 s</span>
+</footer>
+<p class="note">00:00:00 starts with A1 arriving at Pier. Each stop takes 4 s, each trip between stops 12 s. Trains reverse on arrival at either end. +1 marks the next cycle.</p>
+<script id="model">
+// Coordinates are station centers in the SVG viewBox. Offsets advance local time.
+const lines = {
+  A: [['Pier',70,324],['Docks',256,324],['Union',360,220],['Market',464,116],['Park',650,116]],
+  B: [['Lake',70,116],['Elm',256,116],['Union',360,220],['Opera',464,324],['Summit',650,324]]
+};
+const offsets = {A1:0, A2:60, B1:121, B2:39};
+const dwell = 4, step = dwell + 12, cycle = 8 * step;
+function wrap(t) {
+  const remainder = t % cycle;
+  if (remainder === 0) return 0;
+  return remainder < 0 ? remainder + cycle : remainder;
+}
+function train(id, t) {
+  const route = lines[id[0]];
+  const local = wrap(wrap(t) + offsets[id]);
+  const leg = Math.floor(local / step);
+  const elapsed = local - leg * step;
+  const direction = leg < 4 ? 1 : -1;
+  const index = leg < 4 ? leg : 8 - leg;
+  const [station,x,y] = route[index];
+  const [next,nx,ny] = route[index + direction];
+  const stopped = elapsed < dwell;
+  const fraction = stopped ? 0 : (elapsed - dwell) / (step - dwell);
+  return {
+    id, station, next, direction, destination:route[direction > 0 ? 4 : 0][0],
+    phase:stopped ? 'dwell' : 'travel',
+    remaining:(stopped ? dwell : step) - elapsed,
+    x:x + fraction * (nx-x), y:y + fraction * (ny-y),
+    angle:Math.atan2(ny-y,nx-x) * 180 / Math.PI
+  };
+}
+// Absolute times retain cycle information. Only outbound B trains serve Summit.
+function transfer(arrival) {
+  const ready = arrival + 3;
+  let departure = Infinity, id;
+  for (const candidate of ['B1','B2']) {
+    const first = 2 * step + dwell - offsets[candidate];
+    let time = first + cycle * Math.floor((ready - first) / cycle);
+    if (time < ready) time += cycle;
+    if (time < departure) {
+      departure = time;
+      id = candidate;
+    }
+  }
+  return {arrival, ready, departure, id, wait:departure-ready};
+}
+function query(t) {
+  const time = wrap(t);
+  // A1 crosses Union on both legs, first at t=32.
+  const arrival = 32 + 64 * Math.ceil((time - 32) / 64);
+  return {time, trains:Object.keys(offsets).map(id => train(id,time)), connection:transfer(arrival)};
+}
+globalThis.metro = {train, transfer, query};
+</script>
+<script>
+const el = id => document.getElementById(id);
+const color = id => 'var(--'+id[0].toLowerCase()+')';
+for (const [line,route] of Object.entries(lines)) {
+  const points = route.map(([,x,y]) => [x,y].join(',')).join(' ');
+  el('tracks').innerHTML += `<polyline points="${points}" fill="none" stroke="${color(line)}" stroke-width="9" stroke-linejoin="round"/>`;
+  route.forEach(([name,x,y],i) => {
+    if (i === 2 && line === 'B') return;
+    const hub = i === 2;
+    el('stops').innerHTML += `<circle cx="${x}" cy="${y}" r="${hub?14:9}" stroke="#101b2b" stroke-width="4" fill="white"/>
+      <text x="${hub?x-38:x}" y="${hub?y+7:y+(y<220?-40:54)}" text-anchor="${hub?'end':'middle'}">${name}</text>`;
+  });
+}
+let selected = 'A1', playing = true, seconds = 0, last = performance.now();
+for (const id of Object.keys(offsets)) {
+  const button = document.createElement('button');
+  button.className = id[0].toLowerCase();
+  button.innerHTML = `<span>${id}</span>`;
+  button.id = 'pick'+id;
+  el('fleet').append(button);
+  const marker = document.createElementNS('http://www.w3.org/2000/svg','g');
+  marker.id = id;
+  marker.setAttribute('class','train');
+  marker.setAttribute('role','button');
+  marker.setAttribute('aria-label','Track '+id);
+  marker.setAttribute('tabindex',0);
+  marker.innerHTML = `<circle r="29" fill="transparent"/><circle class="ring" r="24" fill="none" stroke="white" stroke-width="2"/>
+    <rect x="-20" y="-13" width="40" height="26" rx="10" fill="${color(id)}" stroke="#071220" stroke-width="4"/>
+    <path d="M-5 -7L8 0 -5 7Z" fill="#071220"/>`;
+  el('trains').append(marker);
+  button.onclick = marker.onclick = () => { selected = id; render(); };
+  marker.onkeydown = e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); marker.onclick(); }
+  };
+}
+function clock(t) {
+  return new Date(wrap(t)*1000).toISOString().slice(11,19) + (t>=cycle?' +1':'');
+}
+function show(key,value) {
+  if (el(key).textContent !== value) el(key).textContent = value;
+}
+function render() {
+  const {trains,connection:c} = query(seconds);
+  el('seek').value = seconds;
+  show('clock',clock(seconds));
+  for (const t of trains) {
+    const active = t.id === selected;
+    const marker = el(t.id);
+    marker.setAttribute('transform',`translate(${t.x} ${t.y}) rotate(${t.angle})`);
+    marker.querySelector('.ring').style.opacity = active ? 1 : 0;
+    marker.setAttribute('aria-pressed',active);
+    el('pick'+t.id).setAttribute('aria-pressed',active);
+    if (!active) continue;
+    el("highlight").setAttribute("href","#"+t.id);
+    const stopped = t.phase === 'dwell';
+    el('heading').style.color = color(t.id);
+    show('heading',t.id+' → '+t.destination);
+    show('station',(stopped?'Stopped at ':'In transit from ')+t.station);
+    show('next',t.next);
+    show('event',stopped?'Departs in':'Arrives in');
+    show('count',Math.ceil(t.remaining*10-1e-9)/10+' s');
+  }
+  show('ride',c.id);
+  for (const key of ['arrival','ready','departure']) show(key,clock(c[key]));
+  show('wait',c.wait+' s');
+}
+function toggle(run) {
+  playing = run;
+  last = performance.now();
+  show('play',run?'Pause':'Resume');
+  show('mode',run?'● Running':'Ⅱ Paused');
+}
+el('play').onclick = () => toggle(!playing);
+el('seek').oninput = e => {
+  toggle(false);
+  seconds = Number(e.target.value);
+  render();
+};
+function frame(now) {
+  if (playing) {
+    seconds = wrap(seconds + Math.max(0,now-last)/1000);
+    render();
+  }
+  last = now;
+  requestAnimationFrame(frame);
+}
+render();
+requestAnimationFrame(frame);
+</script>
+</html>
