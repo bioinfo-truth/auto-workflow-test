@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copper Pass — Sunset drive</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#20192a;color:#fff2d8;font:16px system-ui}
+canvas {display:block;width:100%;height:100svh}
+header {position:absolute;top:5%;left:5%;text-shadow:0 2px 15px #49183366}
+small,label {font:bold 11px system-ui;letter-spacing:.19em;text-transform:uppercase}
+small {display:flex;align-items:center;gap:12px}
+small:before {content:"";width:34px;height:2px;background:#ffad75}
+h1 {font:italic normal clamp(44px,6vw,94px)/1 Georgia,serif;letter-spacing:-.055em;margin:9px 0}
+section {position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:min(90%,780px);
+ display:grid;grid-template-columns:125px 2fr 1fr;gap:30px;align-items:center;
+ background:#171524ed;border:1px solid #ffe5c236;border-radius:22px;padding:22px 26px;box-shadow:0 10px 36px #120e2055}
+button {background:#ffae79;border:0;border-radius:30px;color:#271927;height:48px;font:bold 15px system-ui;cursor:pointer}
+button:hover {background:#ffca94}
+button:before {content:"Ⅱ";margin-right:9px}
+button.paused:before {content:"▶"}
+div {min-width:0;display:grid;grid-template-columns:auto auto;align-items:baseline}
+output {text-align:right;font:16px monospace}
+label {color:#edc6ae}
+input {grid-column:1/-1;margin:6px 0 -8px;width:100%;height:30px;accent-color:#ffae79;cursor:pointer}
+:focus-visible {outline:3px solid white;outline-offset:3px}
+@media(max-width:680px){
+ section {grid-template-columns:108px 1fr;padding:18px;gap:16px;bottom:3%}
+ div:first-of-type {grid-column:1/-1;grid-row:1}
+ output {font-size:14px}
+ label {font-size:10px}
+}
+</style>
+<canvas aria-label="A winding highway between pines under a setting sun"></canvas>
+<header><small>Scenic drive &nbsp; / &nbsp; 01</small><h1>Copper Pass</h1></header>
+<section aria-label="Drive controls">
+ <button type="button">Pause</button>
+ <div><label for="distance">Distance</label><output for="distance" aria-live="off"></output>
+ <input type="range" id="distance" min="0" max="2400" step="1" value="0"></div>
+ <div><label for="speed">Speed</label><output for="speed"></output>
+ <input type="range" id="speed" min="0" max="144" value="72"></div>
+</section>
+<script id="model">
+// Metres along the forward axis. A lap contains whole periods of every feature.
+// The camera follows the centreline and shears the view along its tangent.
+const Road = (() => {
+  const lap = 2400, near = 1.5, far = 240, k = 2*Math.PI/lap
+  const wrap = d => ((d % lap) + lap) % lap
+  const advance = (d, kmh, seconds) => wrap(d + kmh*seconds/3.6)
+  const center = d => -23*Math.cos(6*k*d) + 5*Math.sin(10*k*d)
+  const slope = d => 138*k*Math.sin(6*k*d) + 50*k*Math.cos(10*k*d)
+
+  // Pinhole projection, eye 2.4 m high in portrait, 1.65 m otherwise. Clip before perspective division.
+  function project(x, z, w, h) {
+    if (z < near) return null
+    const scale = Math.max(w*.76, h*.59)/z
+    return {x:w/2+x*scale, y:h*.47+(w<h?2.4:1.65)*scale, scale}
+  }
+
+  function scene(distance, w=1280, h=800) {
+    // Sample to micrometres so adding a lap cannot shift a decimal strip boundary.
+    const d = wrap(Math.round(wrap(distance)*1e6)/1e6), heading = slope(d), origin = center(d)
+    function point(z, offset) {
+      return project(center(d+z)-origin-z*heading+offset, z, w, h)
+    }
+    // Three 3.6 m lanes. Clip world-aligned 1 m strips at BOTH frustum ends.
+    const rows = [], trees = [], posts = [], brush = []
+    function row(z,dash) {
+      const p = point(z,0)
+      const lanes = [-5.4,-1.8,1.8,5.4].map(x => p.x+x*p.scale)
+      return {...p,z,lanes,dash}
+    }
+    for (let s=Math.floor(d+near); s<d+far; ++s) {
+      rows.push(row(Math.max(near,s-d),s%12<4))
+    }
+    rows.push(row(far,false))
+    for (let s=Math.ceil(d+near); s<=d+far; ++s) {
+      const z = s-d
+      for (const side of [-1,1]) {
+        const seed = (s%lap)*side
+        const offset = side*(6.15+7*(1+Math.sin(seed*71)))
+        brush.push({...point(z,offset),z,seed})
+      }
+      if (s%12===0) {
+        const id = (s%lap)/12, side = id%2 ? -1 : 1
+        trees.push({...point(z,side*(8+id%3)),z,id})
+      }
+      if (s%16===0) {
+        for (const side of [-1,1]) posts.push({...point(z,6.2*side),z})
+      }
+    }
+    return {d,heading,rows:rows.reverse(), trees:trees.reverse(), posts:posts.reverse(), brush:brush.reverse()}
+  }
+  return {lap,near,far,wrap,advance,project,scene}
+})()
+</script>
+<script>
+window.Road = Road
+const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d')
+const [distance,speed] = document.querySelectorAll('input')
+const [meter,gauge] = document.querySelectorAll('output')
+const toggle = document.querySelector('button')
+let w,h,d=0,playing=true,scrubbing=false,last=performance.now()
+function gradient(a,b,...colors) {
+  const g=ctx.createLinearGradient(0,a,0,b)
+  colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c))
+  return g
+}
+function polygon(color,points) {
+  ctx.fillStyle=color
+  ctx.beginPath()
+  for (const [x,y] of points) ctx.lineTo(x,y)
+  ctx.closePath()
+  ctx.fill()
+}
+const wave = Math.sin
+function sky({heading,d}) {
+  const horizon=h*.47, radius=Math.min(w*.103,h*.076)
+  const sun=w*(.63-.24*heading), y=h*.353
+  ctx.fillStyle=gradient(0,horizon,'#42335f','#97517b','#ed766a','#ffad60','#ffe697')
+  ctx.fillRect(0,0,w,horizon+1)
+  const glow=ctx.createRadialGradient(sun,y,radius,sun,y,radius*4)
+  glow.addColorStop(0,'#ffdf78bd')
+  glow.addColorStop(1,'#ff9d4200')
+  ctx.fillStyle=glow
+  ctx.fillRect(0,0,w,horizon)
+  ctx.fillStyle='#fff3b3'
+  ctx.beginPath()
+  ctx.arc(sun,y,radius,0,Math.PI*2)
+  ctx.fill()
+  // Thin wind-stretched clouds
+  for(let i=0;i<32;i++) {
+    const x=w*(.5+.58*wave(i*84)-heading*.18), top=h*(.12+.24*((i*17)%32)/32)
+    const size=w*(.045+.08*(1+wave(i*29)))
+    polygon(i%3?'#ffbf892e':'#a1436633',[[x-size,top],[x,top-h*.006],
+      [x+size*.18,top-h*.004],[x+size*.3,top-h*.009],[x+size,top]])
+  }
+  for(let j=0;j<4;j++) {
+    const points=[[0,horizon+1]]
+    for(let x=0;x<w+4;x+=3) {
+      const t=x/w+heading*.24+.025*j*wave(d*Math.PI/1200)
+      const ridge=.038*wave(9*t+j*5)+.014*wave(26*t+j)+.005*wave(65*t)+.002*wave(207*t+j)
+      points.push([x,h*(.38+j*.027+ridge*(1-j*.14))])
+    }
+    points.push([w,horizon+1])
+    polygon(gradient(h*.32,horizon,['#db7964','#ae5360','#793e59','#492e4b'][j],'#ffb76f'),points)
+  }
+}
+function highway({rows}) {
+  const top=.47*h
+  ctx.fillStyle=gradient(top,h,'#ffb76f','#ac5041','#59293a','#2b1d33')
+  ctx.fillRect(0,top,w,h)
+  const asphalt=gradient(top,h,'#ec9978','#674159','#382a43','#211d32')
+  // Continuous ribbons avoid antialiasing cracks between adjacent strips.
+  function ribbon(left,right,color) {
+    polygon(color,rows.map(p=>[p.x+left*p.scale,p.y]).concat(
+      rows.map(p=>[p.x+right*p.scale,p.y]).reverse()))
+  }
+  ribbon(-6,6,'#693b45')
+  ribbon(-5.65,5.65,asphalt)
+  for(const side of [-1,1]) {
+    ribbon(side*5.28,side*5.4,'#ffc47e')
+    ribbon(side*5.08,side*5.12,'#ffddab')
+    for(let i=1;i<rows.length;i++) {
+      const a=rows[i-1], b=rows[i]
+      if(b.dash) {
+        const x=side<0?1:2
+        polygon('#ffe4b7',[[a.lanes[x]-.075*a.scale,a.y],[a.lanes[x]+.075*a.scale,a.y],
+          [b.lanes[x]+.075*b.scale,b.y+.5],[b.lanes[x]-.075*b.scale,b.y+.5]])
+      }
+    }
+  }
+}
+function pine({x,y,scale,id}) {
+  const height=scale*(6+2*wave(id*53))
+  if(x+height*.32<0 || x-height*.32>w) return
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.scale(height,height)
+  ctx.fillStyle='#291c30'
+  ctx.fillRect(-.018,-.8,.036,.8)
+  // Broken, overlapping boughs with sunlit tips
+  for(let tier=8;tier>=0;tier--) {
+    const base=-.81+tier*.082, span=.05+tier*.023
+    const tips=[[0,base-.19]]
+    for(let i=-10;i<=10;i++) {
+      const u=i/10
+      tips.push([span*u,base-.055*(1-Math.abs(u))+.026*wave(id+37*i+tier*9)])
+    }
+    polygon(tier%2?'#231a30':'#322038',tips)
+    polygon('#b95347aa',[[0,base-.19],[-span,base+.01],[-span*.49,base-.058]])
+  }
+  ctx.restore()
+}
+function draw() {
+  const model=Road.scene(d,w,h)
+  sky(model)
+  highway(model)
+  for(const p of model.brush) {
+    const {x,y,scale:s,seed}=p
+    if(x < -s || x > w+s) continue
+    const r=s*(.35+.2*wave(seed*17))
+    polygon('#55243c66',[[x-r,y],[x-r*.4,y-r*.08],[x-r*.6,y-r*.34],
+      [x,y-r*.17],[x+r*.14,y-r*.45],[x+r*.25,y-r*.12],[x+r,y]])
+    polygon('#ffd07877',[[x-r,y],[x+r,y],[x+r*.5,y+r*.05]])
+  }
+  for(const {x,y,scale:s} of model.trees) {
+    polygon('#431f3955',[[x-s*.5,y],[x+s*.5,y],[x+s*3,y+s*.28],[x+s*1.5,y+s*.3]])
+  }
+  const objects=[...model.trees,...model.posts].sort((a,b)=>b.z-a.z)
+  for(const p of objects) {
+    ctx.globalAlpha=Math.min(1,(Road.far-p.z)/60)
+    if(p.id !== undefined) {
+      pine(p)
+      continue
+    }
+    const s=p.scale
+    ctx.fillStyle='#322237'
+    ctx.fillRect(p.x,p.y-.85*s,.11*s,.85*s)
+    ctx.fillStyle='#ffca79'
+    ctx.fillRect(p.x,p.y-.79*s,.11*s,.17*s)
+  }
+  ctx.globalAlpha=1
+  ctx.fillStyle=gradient(.38*h,.57*h,'#ffc07600','#ffae6899','#ffae6800')
+  ctx.fillRect(0,.38*h,w,.19*h)
+  if(!scrubbing) distance.value=Math.floor(d)
+  meter.value=Math.floor(d)+' m'
+  gauge.value=speed.value+' km/h'
+}
+function resize() {
+  const ratio=Math.min(devicePixelRatio,2)
+  w=canvas.clientWidth
+  h=canvas.clientHeight
+  canvas.width=w*ratio
+  canvas.height=h*ratio
+  ctx.setTransform(ratio,0,0,ratio,0,0)
+  draw()
+}
+let velocity=+speed.value
+function tick() {
+  const now=performance.now()
+  if(playing && !scrubbing) d=Road.advance(d,velocity,(now-last)/1000)
+  last=now
+}
+toggle.onclick=()=>{
+  tick()
+  playing=!playing
+  toggle.textContent=playing?'Pause':'Resume'
+  toggle.classList.toggle('paused',!playing)
+  draw()
+}
+speed.oninput=()=>{
+  tick()
+  velocity=+speed.value
+  draw()
+}
+distance.onpointerdown=()=>{scrubbing=true}
+function release() {
+  if(scrubbing) {
+    last=performance.now()
+    scrubbing=false
+    draw()
+  }
+}
+window.addEventListener('pointerup',release)
+window.addEventListener('pointercancel',release)
+distance.oninput=()=>{
+  d=Road.wrap(+distance.value)
+  last=performance.now()
+  draw()
+}
+function frame() {
+  tick()
+  if(playing && !scrubbing && velocity) draw()
+  requestAnimationFrame(frame)
+}
+window.addEventListener('resize',resize)
+resize()
+requestAnimationFrame(frame)
+</script>
+</html>
