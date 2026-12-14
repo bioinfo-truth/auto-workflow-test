@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>插单试算台</title>
+<style>
+*{box-sizing:border-box}
+body{margin:3rem auto;padding:0 3%;max-width:1000px;background:#f1f5f3;color:#153c39;font:16px/1.6 system-ui;font-variant-numeric:tabular-nums}
+section{padding:1.2rem;background:white;border-radius:14px;margin:1rem 0;border:1px solid #dae5df}
+h1,h2,p{margin:0 0 .6rem}h2{font-size:1.15rem}
+input,button,select{font:inherit;border:1px solid #9ab5af;border-radius:6px;padding:.3rem;background:white;color:inherit}
+input{width:100%;max-width:8rem;min-width:0}
+button,select{cursor:pointer;padding:.4rem .7rem;max-width:100%}
+button:hover,select:hover{background:#e4f2ed}
+button:disabled{opacity:.45;cursor:default}
+table{width:100%;text-align:left;border-collapse:collapse;margin-bottom:1rem}
+td,th{padding:.45rem;border-bottom:1px solid #dee7e3}
+.urgent{background:#fff4df}
+strong{color:#a43212}
+#decision{background:#115750;color:white;padding:1rem;border-radius:10px;margin-bottom:1rem}
+#decision p:last-child{margin:0}
+#details{overflow:auto}#details table{min-width:580px}
+@media(max-width:560px){
+ body{margin:1rem auto;font-size:14px}section{padding:.65rem}
+ td,th{padding:.25rem}#jobs table{table-layout:fixed}
+ button{padding:.35rem}
+}
+</style>
+<h1>插单试算台</h1>
+<p>单个执行位，原承诺按行执行，未到达就等。急件到达前已开工的任务必须做完，同刻开工可让位。完成时刻等于期限算准时。</p>
+<section id="jobs">
+<h2>01　设置合成任务</h2>
+<p>仅限离线合成数据。原任务 1–30 项，时刻和耗时均为 0–999 的整数小时，耗时至少 1。修改即重算。</p>
+<table><thead><tr><th>任务<th>到达<th>耗时<th>期限<th>操作</tr></thead>
+<tbody id="inputs"></tbody></table>
+<button id="add">＋ 原任务</button> <button id="reset">恢复示例</button>
+</section>
+<section>
+<h2>02　先看能否守约</h2>
+<p>优先避免新增或加重原逾期，再争取急件准时。排尾表示不加急，拒接时原任务时刻相同。只比较保持原顺序的插入点。</p>
+<div id="decision" aria-live="polite"></div>
+<div id="comparison">
+<label>对比位置　<select id="position"></select></label>
+<p id="summary"></p>
+<div id="details"></div>
+</div>
+</section>
+<p>试一试　恢复示例后，把急件耗时从 2 改为 1，再改为 3。留意乙的期限和急件最早完成时刻。</p>
+<script id="model">
+function schedule(rows, order) {
+  let t = 0;
+  const slots = [];
+  for (const i of order) {
+    const [release, duration, due] = rows[i];
+    const start = Math.max(t, release);
+    t = start + duration;
+    slots[i] = {start, end:t, late:Math.max(0, t - due)};
+  }
+  return slots;
+}
+
+function analyze(rows) {
+  const n = rows.length - 1;
+  if (n < 1 || n > 30 || rows.some(row => row.length !== 3 ||
+      row.some(v => !Number.isInteger(v) || v < 0 || v > 999) || row[1] < 1)) return null;
+
+  const order = Array.from({length:n}, (_, i) => i);
+  const base = schedule(rows, [...order, n]);
+  const locked = order.filter(i => base[i].start < rows[n][0]).length;
+  const plans = [];
+  for (let pos = locked; pos <= n; pos++) {
+    const sequence = order.slice();
+    sequence.splice(pos, 0, n);
+    const slots = schedule(rows, sequence);
+    const harmed = order.filter(i => slots[i].late > base[i].late);
+    plans.push({pos, slots, harmed, urgent:slots[n]});
+  }
+  // Prefer the latest feasible insertion to disturb fewer commitments.
+  const timely = plans.filter(p => !p.urgent.late);
+  const safe = timely.filter(p => !p.harmed.length);
+  const focus = safe.at(-1) || timely.at(-1) || plans[0];
+  return {base, locked, plans, focus, n};
+}
+</script>
+<script>
+const byId = id => document.getElementById(id);
+const inputs = byId('inputs');
+const position = byId('position');
+const example = [[0,4,4],[2,3,8],[9,2,12],[1,2,6]];
+let result;
+function nameOf(i, n) {
+  return i === n ? '急件' : '甲乙丙丁戊己庚辛壬癸'[i] || '任务' + (i+1);
+}
+function locationOf(pos, n) {
+  return pos === n ? '排尾' : nameOf(pos,n) + '前';
+}
+function readRows() {
+  return Array.from(inputs.rows, tr =>
+    Array.from(tr.querySelectorAll('input'), input => input.valueAsNumber));
+}
+function render(rows) {
+  const n = rows.length - 1;
+  inputs.innerHTML = rows.map((row,i) => {
+    const name = nameOf(i,n);
+    const cells = row.map((v,k) => `<td><input type="number" required
+      aria-label="${name}${['到达','耗时','期限'][k]}" min="${k===1?1:0}" max="999"
+      value="${Number.isFinite(v)?v:''}"></td>`).join('');
+    const action = i===n ? '必选' : `<button aria-label="删除${name}" ${n===1?'disabled':''}>删除</button>`;
+    return `<tr class="${i===n?'urgent':''}"><th>${name}</th>${cells}<td>${action}</td></tr>`;
+  }).join('');
+  byId('add').disabled = n >= 30;
+  update();
+}
+function update() {
+  result = analyze(readRows());
+  byId('comparison').hidden = !result;
+  if (!result) {
+    byId('decision').textContent = '请填入 0–999 的整数，耗时至少为 1。';
+    byId('details').replaceChildren();
+    return;
+  }
+  const {base, locked, plans, focus, n} = result;
+  let advice;
+  if (!base[n].late) advice = '排尾也能按时，无需插单。';
+  else if (focus.urgent.late) advice = '急件最早也会逾期，先协商急件期限。';
+  else if (focus.harmed.length) advice = '没有兼顾方案。急件要准时，需先协商原承诺 ' +
+    focus.harmed.map(i => nameOf(i,n)).join('、') + '。';
+  else advice = '可插在' + locationOf(focus.pos,n) + '，急件准时且原逾期不增加。';
+  const late = base.slice(0,n).flatMap((slot,i) => slot.late ? [nameOf(i,n)] : []);
+  const earliestSafe = plans.find(p => !p.harmed.length);
+  byId('decision').innerHTML = `<h2>${advice}</h2>
+    <p>急件最早 ${plans[0].urgent.end} 完成。若不增加原逾期，急件期限至少要到 ${earliestSafe.urgent.end}。</p>
+    <p>已锁定 ${locked} 项。${locked===n?'无可提前的位置。':''}
+    ${late.length?'原本已逾期：'+late.join('、')+'。':'原计划均能守约。'}</p>`;
+  position.innerHTML = plans.map((p,k) =>
+    `<option value="${k}" ${p===focus?'selected':''}>${locationOf(p.pos,n)} · 急件 ${p.urgent.end} 完成 · ${p.harmed.length} 项受损</option>`).join('');
+  compare();
+}
+function compare() {
+  const {base, plans, n} = result;
+  const {slots, harmed, urgent} = plans[position.selectedIndex];
+  const negotiate = harmed.map(i => nameOf(i,n));
+  if (urgent.late) negotiate.unshift('急件');
+  byId('summary').textContent = '急件比排尾提前 ' + (base[n].end - urgent.end) +
+    ' 小时。' + (negotiate.length ? '需协商：' + negotiate.join('、') + '。' : '无新增或加重逾期。');
+  const interval = s => s.start+'–'+s.end+(s.late?'（迟 '+s.late+'）':'');
+  const rows = slots.map((s,i) => {
+    const delay = s.end - base[i].end;
+    const extra = s.late - base[i].late;
+    const change = delay>0?'推迟 '+delay:delay<0?'提前 '+(-delay):'未受影响';
+    const effect = extra>0 ? `<strong>${base[i].late?'加重':'新增'}逾期 ${extra}</strong>`
+      : extra<0 ? '减少逾期 '+(-extra) : s.late?'逾期不变':'准时';
+    return `<tr class="${i===n?'urgent':''}"><th>${nameOf(i,n)}</th><td>${interval(base[i])}</td>
+      <td>${interval(s)}</td><td>${change}</td><td>${effect}</td></tr>`;
+  }).join('');
+  byId('details').innerHTML = `<table><thead><tr><th>任务<th>排尾起止<th>所选起止<th>完工变化<th>期限影响</tr></thead><tbody>${rows}</tbody></table>`;
+}
+inputs.oninput = update;
+inputs.onclick = event => {
+  if (event.target.tagName !== 'BUTTON') return;
+  const rows = readRows();
+  rows.splice(event.target.closest('tr').sectionRowIndex,1);
+  render(rows);
+};
+byId('add').onclick = () => {
+  const rows = readRows();
+  rows.splice(-1,0,[0,1,12]);
+  render(rows);
+};
+byId('reset').onclick = () => render(example);
+position.onchange = compare;
+render(example);
+</script>
+</html>
