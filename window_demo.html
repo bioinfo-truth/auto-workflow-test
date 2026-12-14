@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交付看板 · 时限内完成</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 1rem;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: #edf3f2;
+    color: #163337;
+    font: 1rem/1.6 system-ui, sans-serif;
+  }
+  main {
+    width: min(100%, 36rem);
+    min-width: 0;
+    padding: clamp(1rem, 5vw, 2.5rem);
+    border-radius: 1.25rem;
+    background: white;
+    box-shadow: 0 1rem 3rem #12383410;
+    overflow-wrap: anywhere;
+  }
+  header, dl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; }
+  header { align-items: center; color: #476064; }
+  select {
+    font: inherit;
+    color: inherit;
+    background: white;
+    padding: .5rem;
+    border: 1px solid #758c90;
+    border-radius: .5rem;
+  }
+  select:focus-visible { outline: 3px solid #00685e; outline-offset: 3px; }
+  h1 { font-size: 1.25rem; margin: 2rem 0 0; }
+  strong { display: block; font-size: 2.75rem; color: #00685e; }
+  progress { display: block; width: 100%; accent-color: #00766b; }
+  dl { border-top: 1px solid #dce6e5; padding-top: 1rem; margin: 1.5rem 0 0; }
+  dt, p { color: #476064; }
+  dd { margin: 0; font-weight: 600; font-size: 1.3rem; }
+  p { margin-bottom: 0; font-size: .9rem; }
+  [hidden] { display: none; }
+</style>
+<main>
+  <header>
+    <b>交付看板</b>
+    <label>合成示例
+      <select id="sample">
+        <option value="typical">常规交付</option>
+        <option value="empty">无记录</option>
+        <option value="late">全部超时</option>
+      </select>
+    </label>
+  </header>
+  <h1>时限内完成</h1>
+  <div role="status" aria-atomic="true">
+    <strong id="result"></strong>
+    <progress id="ratio" aria-label="时限内完成占比"></progress>
+    <dl>
+      <div><dt>交付总数</dt><dd id="total"></dd></div>
+      <div><dt>交付时限</dt><dd id="limit"></dd></div>
+    </dl>
+  </div>
+  <p>耗时等于时限也算达标，重复记录分别计数。</p>
+</main>
+<script>
+  function renderWindow({ total, within, limit }) {
+    document.getElementById('result').textContent = total === 0 ? '暂无交付记录' : within + ' 条';
+    document.getElementById('total').textContent = total + ' 条';
+    document.getElementById('limit').textContent = limit + ' 秒';
+    const ratio = document.getElementById('ratio');
+    ratio.hidden = total === 0;
+    ratio.max = total || 1;
+    ratio.value = within;
+  }
+
+  const samples = {
+    typical: { total: 4, within: 3, limit: 5 },
+    empty: { total: 0, within: 0, limit: 5 },
+    late: { total: 1, within: 0, limit: 5 }
+  };
+  const sample = document.getElementById('sample');
+  sample.addEventListener('change', () => renderWindow(samples[sample.value]));
+  renderWindow(samples[sample.value]);
+</script>
+</html>

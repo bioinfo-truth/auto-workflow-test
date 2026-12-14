@@ -1,0 +1,22 @@
+{
+  "fields": {
+    "total": "integer",
+    "within": "integer",
+    "limit": "integer"
+  },
+  "example": {
+    "total": 4,
+    "within": 3,
+    "limit": 5
+  },
+  "labels": {
+    "total": "交付总数",
+    "within": "时限内完成",
+    "limit": "交付时限"
+  },
+  "units": {
+    "total": "records",
+    "within": "records",
+    "limit": "seconds"
+  }
+}
