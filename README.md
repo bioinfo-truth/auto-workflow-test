@@ -152,3 +152,16 @@ Run the [standard-library tests](#verification) to verify the utility.
 
 Run `python3 -m unittest discover -s . -v` from this repository root.
 The combined regression verifies the same commit through both an independent verification run and the team delivery workflow.
+
+## 插单试算台
+
+下载 [trial64.html](trial64.html)，用现代浏览器离线打开。只填合成数据，无需安装或启动服务。
+按承诺顺序增删原任务，编辑最后一行急件，选择位置与排尾逐项比较。增删后按行重新编号，修改输入后自动选回建议位置。
+
+单执行位不抢占，按行等待到达。急件到达时，已开工的原任务锁定，同刻可让位。
+在所有急件准时的方案中优先保住原期限（已有逾期不加重），再选最靠后的位置。
+若均需让步，展示能让急件准时的最靠后位置供协商。若急件必迟，展示最早完成方案。
+“受损”只统计新增或加重逾期的原任务。结果只适用于固定顺序和给定耗时。
+
+恢复示例，急件耗时 2 小时会让乙迟交 1 小时。改为 1 可全员守约，改为 3 则急件最早 7 完成，超过期限 6。
+运行 `node --test test_trial64.cjs`（Node.js 18+）复核模型。
