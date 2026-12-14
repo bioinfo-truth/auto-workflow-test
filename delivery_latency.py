@@ -1,4 +1,9 @@
-"""Latency percentile summaries for batches of delivery records."""
+"""Latency summaries for batches of delivery records."""
+
+
+def count_within(rows, limit):
+    """Count deliveries taking at most limit seconds."""
+    return sum(row["seconds"] <= limit for row in rows)
 
 
 def percentiles(rows):
