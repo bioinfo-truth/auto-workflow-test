@@ -1,7 +1,26 @@
 from copy import deepcopy
 import unittest
 
-from delivery_latency import percentiles
+from delivery_latency import count_within, percentiles
+
+
+class CountWithinTests(unittest.TestCase):
+    def test_empty_rows(self):
+        self.assertEqual(count_within([], 5), 0)
+
+    def test_counts_each_tie_and_excludes_over_limit(self):
+        rows = [{"seconds": value} for value in [0, 5, 5, 9]]
+        self.assertEqual(count_within(rows, 5), 3)
+
+    def test_zero_limit_preserves_unsorted_records(self):
+        rows = [
+            {"key": "A", "team": "red", "seconds": 1},
+            {"key": "B", "team": "blue", "seconds": 0},
+        ]
+        original = deepcopy(rows)
+
+        self.assertEqual(count_within(rows, 0), 1)
+        self.assertEqual(rows, original)
 
 
 class DeliveryLatencyTests(unittest.TestCase):
